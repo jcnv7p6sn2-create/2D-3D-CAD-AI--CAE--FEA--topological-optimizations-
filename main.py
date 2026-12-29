@@ -13,7 +13,7 @@ load_dotenv("/opt/openscad-cad/.env")
 GROQ_API_KEY = os.getenv("GROQ_API_KEY", "")
 CAD_PASSWORD = os.getenv("CAD_PASSWORD", "admin123")
 SECRET_KEY = os.getenv("SECRET_KEY", "fallback-secret").encode()
-GROQ_URL = "https://" + "api." + "https://groq.com"
+GROQ_URL = "https://api.groq.com/openai/v1/chat/completions"
 
 app = FastAPI(title="3D-DFM CAD/CAE AI")
 OUT_DIR = Path("/opt/openscad-cad/renders")
