@@ -717,3 +717,66 @@ def fill_solid(req: FillSolidReq, request: Request):
 def api_level_b(request: Request):
     check_auth(request)
     return run_level_b_suite()
+
+class LevelCReq(BaseModel):
+    job_id: str
+    engineer: str = "Ingeni?r"
+    note: str = ""
+    material: str = "BRASS"
+    dfm_method: str = "dmls_brass"
+    load_kg: float = 5.0
+
+@app.post("/api/level-c-report")
+def api_level_c_report(req: LevelCReq, request: Request):
+    check_auth(request)
+    if not re.match(r"^[a-f0-9]{10}$", req.job_id):
+        raise HTTPException(status_code=400, detail="Ugyldigt job_id")
+    stl = FILES_DIR / f"{req.job_id}.stl"
+    if not stl.exists():
+        raise HTTPException(status_code=404, detail="Gener?r eller upload en 3D-model f?rst")
+
+    cae_info = analyze_stl(str(stl), load_kg=req.load_kg, material=req.material, dfm_method=req.dfm_method)
+    lb_info = run_level_b_suite()
+
+    reviews = []
+    if AUDIT_LOG.exists():
+        for line in AUDIT_LOG.read_text(encoding="utf-8", errors="ignore").splitlines():
+            try:
+                rec = json.loads(line)
+                if rec.get("job_id") == req.job_id:
+                    reviews.append(rec)
+            except Exception:
+                pass
+
+    report = {
+        "report_level": "Level-C Production Sign-Off",
+        "generated_at": datetime.now(timezone.utc).isoformat(),
+        "engineer": req.engineer,
+        "engineering_note": req.note,
+        "job_id": req.job_id,
+        "geometry_hash": cae_info["geometry_hash"],
+        "manufacturing_process": req.dfm_method,
+        "material": req.material,
+        "dimensions_mm": cae_info["size_mm"],
+        "volume_cm3": cae_info["vol_cm3"],
+        "mass_g": cae_info["mass_g"],
+        "min_wall_mm": cae_info["min_wall_mm"],
+        "is_watertight": cae_info["is_watertight"],
+        "fea_summary": {
+            "load_kg": req.load_kg,
+            "max_stress_mpa": cae_info["max_mpa"],
+            "yield_strength_mpa": cae_info["yield_mpa"],
+            "safety_factor_fos": cae_info["fos"]
+        },
+        "level_a_findings": cae_info["findings"],
+        "level_b_benchmark": {
+            "passed": lb_info["passed"],
+            "total": lb_info["total"],
+            "all_passed": lb_info["all_passed"]
+        },
+        "audit_signoffs": reviews
+    }
+
+    rep_file = FILES_DIR / f"{req.job_id}_level_c.json"
+    rep_file.write_text(json.dumps(report, indent=2, ensure_ascii=False), encoding="utf-8")
+    return report

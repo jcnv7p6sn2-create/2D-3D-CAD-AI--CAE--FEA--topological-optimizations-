@@ -160,6 +160,7 @@ textarea.mono, input, select { background: #ffffff !important; color: #0f172a !i
         </div>
       </div>
       <button id="btnLevelB" onclick="window.runLevelBTest()" style="background:#0f172a !important;color:#fff !important;">Level-B Test</button>
+      <button id="btnLevelC" onclick="window.runLevelCReport()" style="background:#1e3a8a !important;color:#fff !important;">Level-C Rapport</button>
       <button onclick="hardReload()" style="background:#475569;border-color:#64748b">Ryd cache (Dev)</button>
     </div>
     <div id="viewer"></div>
@@ -519,6 +520,35 @@ window.runToggleSlice = () => {
   sliceOn = !sliceOn;
   document.getElementById('btnSlice').textContent = sliceOn ? 'Snit: Til (' + sliceAxis.toUpperCase() + ' ' + slicePct + '%)' : 'Snit: Fra';
   window.applySliceNow();
+};
+
+
+window.runLevelCReport = async () => {
+  const jid = getJid();
+  if (!jid) return alert('Gener\u00e9r eller upload en 3D-model f\u00f8rst.');
+  const eng = prompt('Indtast ingeni\u00f8rnavn / initialer til Level-C sign-off:', 'Mads Ryvang');
+  if (eng === null) return;
+  const note = prompt('Eventuel produktionsnote (valgfrit):', 'Godkendt til DMLS-fremstilling') || '';
+  const b = document.getElementById('btnLevelC'), t0 = b.textContent;
+  b.textContent = 'Genererer...'; b.disabled = true;
+  try {
+    const r = await fetch('/api/level-c-report', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ job_id: jid, engineer: eng, note: note })
+    });
+    const d = await r.json();
+    if (!r.ok) throw new Error(d.detail || 'Level-C fejl');
+    const blob = new Blob([JSON.stringify(d, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'LevelC_SignOff_' + jid + '.json';
+    a.click();
+    URL.revokeObjectURL(url);
+    const db = document.getElementById('dfmBox');
+    if (db) db.innerHTML = '<b>Level-C Sign-Off Rapport downloadet (' + jid + '):</b><br>Ingeni\u00f8r: ' + d.engineer + ' | Hash: ' + d.geometry_hash + '<br>V\u00e6gt: ' + d.mass_g + ' g | FoS: ' + d.fea_summary.safety_factor_fos + 'x | Level-B: ' + d.level_b_benchmark.passed + '/' + d.level_b_benchmark.total;
+  } catch (e) { alert(e.message); } finally { b.textContent = t0; b.disabled = false; }
 };
 
 window.runLevelBTest = async () => {
