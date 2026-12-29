@@ -179,6 +179,7 @@ const camera = new THREE.PerspectiveCamera(45, container.clientWidth / container
 camera.position.set(90, 90, 90);
 const renderer = new THREE.WebGLRenderer({antialias:true});
 renderer.setSize(container.clientWidth, container.clientHeight);
+  window._cadThree = { THREE, scene, renderer };
 container.appendChild(renderer.domElement);
 
 let useTrackball = true, controls = new TrackballControls(camera, renderer.domElement);
@@ -454,6 +455,100 @@ window.hardReload=async()=>{if('caches'in window){const k=await caches.keys();aw
     });
   }
 })();
+</script>
+
+
+<script type="module">
+import * as THREE from 'three';
+import { STLLoader } from 'three/addons/loaders/STLLoader.js';
+
+const btnOpt = document.getElementById('btnOptWeight');
+const btnSlice = document.getElementById('btnSlice');
+let sliceOn = false;
+
+if (btnOpt) {
+  btnOpt.addEventListener('click', async () => {
+    const stlLink = document.querySelector('.dlbar a[href$=".stl"]');
+    const m = stlLink ? stlLink.getAttribute('href').match(/([a-f0-9]{10})\.stl/) : null;
+    const jobId = m ? m[1] : null;
+    if (!jobId) return alert('Gener?r eller upload en 3D-model f?rst.');
+
+    const oldText = btnOpt.textContent;
+    btnOpt.textContent = 'Beregner gitter...';
+    btnOpt.disabled = true;
+    try {
+      const res = await fetch('/api/optimize-weight', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          job_id: jobId,
+          scad_code: document.querySelector('textarea.mono')?.value || '',
+          cell_size: 7.0,
+          wall_mm: 0.8,
+          shell_mm: 1.5,
+          dfm_method: 'dmls_brass'
+        })
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.detail || 'Fejl ved v?gtoptimering');
+
+      if (stlLink) stlLink.href = data.model_url;
+      const scadLink = document.querySelector('.dlbar a[href$=".scad"]');
+      if (scadLink) scadLink.href = data.scad_url;
+      const ta = document.querySelector('textarea.mono');
+      if (ta && data.scad_code) ta.value = data.scad_code;
+      const dfmBox = document.getElementById('dfmBox');
+      if (dfmBox && data.dfm_notes) dfmBox.innerHTML = data.dfm_notes.join('<br>');
+
+      const ctx = window._cadThree;
+      if (ctx && ctx.scene) {
+        const loader = new STLLoader();
+        loader.load(data.model_url + '?t=' + Date.now(), (geom) => {
+          geom.computeVertexNormals();
+          const toRemove = [];
+          ctx.scene.traverse(o => { if (o.isMesh) toRemove.push(o); });
+          toRemove.forEach(o => ctx.scene.remove(o));
+          const mat = new THREE.MeshStandardMaterial({
+            color: 0xd4af37,
+            metalness: 0.75,
+            roughness: 0.28,
+            side: THREE.DoubleSide
+          });
+          ctx.scene.add(new THREE.Mesh(geom, mat));
+        });
+      }
+    } catch (err) {
+      alert(err.message);
+    } finally {
+      btnOpt.textContent = oldText;
+      btnOpt.disabled = false;
+    }
+  });
+}
+
+if (btnSlice) {
+  btnSlice.addEventListener('click', () => {
+    sliceOn = !sliceOn;
+    btnSlice.textContent = sliceOn ? 'Snit: Til (Gitter)' : 'Snit: Fra';
+    const ctx = window._cadThree || {};
+    if (ctx.renderer) ctx.renderer.localClippingEnabled = sliceOn;
+    if (ctx.scene) {
+      const box = new THREE.Box3();
+      ctx.scene.traverse(o => { if (o.isMesh && o.geometry) box.expandByObject(o); });
+      const center = new THREE.Vector3();
+      box.getCenter(center);
+      const normal = new THREE.Vector3(-0.7, -0.7, 0).normalize();
+      const plane = new THREE.Plane().setFromNormalAndCoplanarPoint(normal, center);
+      ctx.scene.traverse(o => {
+        if (o.isMesh && o.material) {
+          o.material.clippingPlanes = sliceOn ? [plane] : [];
+          o.material.side = THREE.DoubleSide;
+          o.material.needsUpdate = true;
+        }
+      });
+    }
+  });
+}
 </script>
 
 </body>

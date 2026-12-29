@@ -425,7 +425,7 @@ def optimize_weight(req: WeightOptReq, request: Request):
     ox = dx * 0.22
     opt_scad = f"""// Vaegtoptimeret til DMLS Messing
 shell_thick = {req.shell_mm}; // [1.0:0.1:3.0]
-cell_pitch = {req.cell_size}; // [5.0:0.5:14.0]
+cell_pitch = {min(req.cell_size, max(4.5, round(min(dx, dy, dz) * 0.45, 1)))}; // [4.0:0.5:14.0]
 strut_thick = {max(req.wall_mm, 0.8)}; // [0.8:0.1:2.0]
 drain_dia = 4.5; // [4.0:0.5:8.0]
 module base_part() {{ import("{req.job_id}.stl", convexity=10); }}
