@@ -233,7 +233,7 @@ async def generate(req: GenerateReq, request: Request):
         "cnc": "CNC-fraesning: brug min. 3 mm indvendig hjoerneradius og ingen underskaeringer."
     }.get(req.dfm_method, "")
     mode_hint = "VIGTIGT: Output er 2D (.SVG) â€” brug KUN 2D-primitiver (square, circle, polygon, text, difference, union). " if req.mode == "2d" else ""
-    sys_prompt = "Du er senior maskiningenioer i OpenSCAD (version 2021.01). Skriv KUN gyldig OpenSCAD-kode uden markdown eller forklaring. Brug KUN basale primitiver: cube, cylinder, sphere, linear_extrude, union, difference, hull, translate, rotate. Brug KUN engelske bogstaver (a-z, 0-9, _) i variabler og moduler â€” ALDRIG ae/oe/aa. Definer alle maal i mm oeverst med Customizer-kommentarer, f.eks. width = 60.0; // [10:1:250] og saet $fn=32; oeverst og hold geometrien kompakt saa OpenSCAD renderer under 5 sekunder. " + dfm_rules
+    sys_prompt = "Du er senior maskiningenioer i OpenSCAD (version 2021.01). Skriv KUN gyldig OpenSCAD-kode uden markdown eller forklaring. Brug KUN basale primitiver: cube, cylinder, sphere, linear_extrude, union, difference, hull, translate, rotate. VIGTIGT: Alle dele SKAL haenge sammen som eet samlet emne med mindst 1.5 mm overlap i Z/X/Y (ALDRIG svaevende dele i luften).  Brug KUN engelske bogstaver (a-z, 0-9, _) i variabler og moduler â€” ALDRIG ae/oe/aa. Definer alle maal i mm oeverst med Customizer-kommentarer, f.eks. width = 60.0; // [10:1:250] og saet $fn=32; oeverst og hold geometrien kompakt saa OpenSCAD renderer under 5 sekunder. " + dfm_rules
     user_msg = f"[{req.input_type.upper()}] {mode_hint}{req.prompt}" + (f"\n\nOpdater denne kode:\n{req.scad_code}" if req.scad_code.strip() else "")
     async with httpx.AsyncClient(timeout=18) as client:
         r = await client.post(GROQ_URL, headers={"Authorization": f"Bearer {GROQ_API_KEY}"}, json={"model": "openai/gpt-oss-120b", "temperature": 0.2, "messages": [{"role": "system", "content": sys_prompt}, {"role": "user", "content": user_msg}]})
@@ -304,7 +304,7 @@ async def reverse_engineer(
             b64 = base64.b64encode(buf.getvalue()).decode()
             img_contents.append({"type": "image_url", "image_url": {"url": f"data:image/jpeg;base64,{b64}"}})
     specs = f"Skydelaere ydre maal: {cal_outer or 'ikke angivet'}, hul/aksel: {cal_hole or 'ikke angivet'}. Beskrivelse: {prompt}.{mesh_summary}"
-    sys_prompt = "Du er senior reverse-engineering maskiningeniør i OpenSCAD (2021.01). Skriv ALLE kommentarer på dansk med æ, ø og å. Rekonstruer en ren, parametrisk OpenSCAD-model i mm ud fra billeder, STL-maal og skydelaere-data. Brug KUN basale primitiver (cube, cylinder, sphere, linear_extrude, union, difference, hull, translate, rotate) og engelske variabelnavne med Customizer-kommentarer oeverst og $fn=48;. Returner KUN OpenSCAD-koden."
+    sys_prompt = "Du er senior reverse-engineering maskiningeniør i OpenSCAD (2021.01). Skriv ALLE kommentarer på dansk med æ, ø og å. VIGTIGT: Alle dele SKAL haenge sammen som eet samlet emne med mindst 1.5 mm overlap i Z/X/Y (ALDRIG svaevende dele i luften). Rekonstruer en ren, parametrisk OpenSCAD-model i mm ud fra billeder, STL-maal og skydelaere-data. Brug KUN basale primitiver (cube, cylinder, sphere, linear_extrude, union, difference, hull, translate, rotate) og engelske variabelnavne med Customizer-kommentarer oeverst og $fn=48;. Returner KUN OpenSCAD-koden."
     async with httpx.AsyncClient(timeout=50) as client:
         if img_contents:
             payload = {"model": await get_groq_vision_model(client), "temperature": 0.2, "messages": [{"role": "system", "content": sys_prompt}, {"role": "user", "content": [{"type": "text", "text": f"DFM: {dfm_method}, Mode: {mode}. {specs}"}] + img_contents}]}
@@ -808,3 +808,32 @@ def api_level_c_report(req: LevelCReq, request: Request):
     rep_file = FILES_DIR / f"{req.job_id}_level_c.json"
     rep_file.write_text(json.dumps(report, indent=2, ensure_ascii=False), encoding="utf-8")
     return report
+
+class MergeFloatingReq(BaseModel):
+    scad_code: str
+    mode: str = "3d"
+    dfm_method: str = "fdm"
+
+@app.post("/api/merge-floating")
+async def merge_floating_parts(req: MergeFloatingReq, request: Request):
+    check_auth(request)
+    if not req.scad_code.strip():
+        raise HTTPException(status_code=400, detail="Ingen OpenSCAD-kode at samle")
+    if not GROQ_API_KEY:
+        raise HTTPException(status_code=500, detail="GROQ_API_KEY mangler")
+    prompt = (
+        "Analyser denne OpenSCAD-kode og find eventuelle svaevende eller adskilte dele. "
+        "Juster translate()-koordinaterne saa ALLE dele haenger fysisk sammen som eet samlet union()-legeme med mindst 1.5 mm overlap i Z-, X- og Y-aksen (0 svaevende dele). "
+        "Behold alle parametriske Customizer-variabler oeverst og brug KUN gyldig OpenSCAD 2021-syntaks og engelske variabelnavne. Returner KUN OpenSCAD-koden.\n\n"
+        + req.scad_code
+    )
+    async with httpx.AsyncClient(timeout=25) as c:
+        r = await c.post(GROQ_URL, headers={"Authorization": f"Bearer {GROQ_API_KEY}"}, json={
+            "model": "openai/gpt-oss-120b",
+            "temperature": 0.1,
+            "messages": [{"role": "user", "content": prompt}]
+        })
+        if r.status_code != 200:
+            raise HTTPException(status_code=502, detail=f"Groq fejl: {r.text}")
+        fixed_scad = clean_scad(r.json()["choices"][0]["message"]["content"])
+    return run_openscad(fixed_scad, req.mode, req.dfm_method)

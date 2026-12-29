@@ -131,6 +131,8 @@ textarea.mono, input, select { background: #ffffff !important; color: #0f172a !i
     <div id="revActions" class="row" style="display:none"><button class="sec" style="font-size:.75rem;padding:6px" onclick="document.getElementById('sliders').style.display='flex'">1. Vis skydere</button><button class="sec" style="font-size:.75rem;padding:6px" onclick="runCAE()">2. Level A &amp; FEA</button><button class="sec" style="font-size:.75rem;padding:6px" onclick="runReinforce()">3. DFM-forstærk</button></div>
     <div id="sliders" style="display:none"></div>
     <textarea id="scadCode" class="mono" placeholder="// OpenSCAD-kode vises her..."></textarea>
+  
+    <button id="btnMergeFloating" onclick="window.runMergeFloating()" style="background:#0f766e !important;color:#fff !important;border-color:#115e59 !important;margin-top:4px;">Saml svævende dele (Min. 1 mm overlap)</button>
   </aside>
   <main>
     <div class="hud">
