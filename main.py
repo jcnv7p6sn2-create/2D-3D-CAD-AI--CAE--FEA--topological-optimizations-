@@ -161,6 +161,18 @@ def ascii_to_scad(grid: str, mode: str, pixel_mm: float = 1.0, base_h: float = 3
         if rects_base: scad += ["  linear_extrude(height=extrude_height) union() {"] + ["    " + r for r in rects_base] + ["  }"]
         if rects_high: scad += ["  linear_extrude(height=extrude_height*1.6) union() {"] + ["    " + r for r in rects_high] + ["  }"]
     return "\n".join(scad + ["}"])
+
+async def get_groq_vision_model(client: httpx.AsyncClient) -> str:
+    try:
+        r = await client.get("https://groq.com", headers={"Authorization": f"Bearer {GROQ_API_KEY}"})
+        if r.status_code == 200:
+            ids = [x["id"] for x in r.json().get("data", []) if "vision" in x["id"].lower() or "scout" in x["id"].lower() or "maverick" in x["id"].lower()]
+            if ids:
+                return ids[0]
+    except Exception:
+        pass
+    return "llama-3.2-90b-vision-preview"
+
 async def auto_heal_scad(scad: str, err: str) -> str:
     async with httpx.AsyncClient(timeout=30) as c:
         r = await c.post(GROQ_URL, headers={"Authorization": f"Bearer {GROQ_API_KEY}"}, json={"model": "openai/gpt-oss-120b", "temperature": 0.1, "messages": [{"role": "system", "content": "Ret syntaksfejlen i denne OpenSCAD-kode og byg den oenskede del faerdig med parametriske maal oeverst. Brug KUN standard OpenSCAD-primitiver og ASCII-variabelnavne. Returner KUN koden."}, {"role": "user", "content": f"Fejl:\n{err}\n\nKode:\n{scad}"}]})
@@ -296,7 +308,7 @@ async def reverse_engineer(
     sys_prompt = "Du er senior reverse-engineering maskiningeniør i OpenSCAD (2021.01). Skriv ALLE kommentarer på dansk med æ, ø og å. Rekonstruer en ren, parametrisk OpenSCAD-model i mm ud fra billeder, STL-maal og skydelaere-data. Brug KUN basale primitiver (cube, cylinder, sphere, linear_extrude, union, difference, hull, translate, rotate) og engelske variabelnavne med Customizer-kommentarer oeverst og $fn=48;. Returner KUN OpenSCAD-koden."
     async with httpx.AsyncClient(timeout=50) as client:
         if img_contents:
-            payload = {"model": "meta-llama/llama-4-scout-17b-16e-instruct", "temperature": 0.2, "messages": [{"role": "system", "content": sys_prompt}, {"role": "user", "content": [{"type": "text", "text": f"DFM: {dfm_method}, Mode: {mode}. {specs}"}] + img_contents}]}
+            payload = {"model": await get_groq_vision_model(client), "temperature": 0.2, "messages": [{"role": "system", "content": sys_prompt}, {"role": "user", "content": [{"type": "text", "text": f"DFM: {dfm_method}, Mode: {mode}. {specs}"}] + img_contents}]}
         else:
             payload = {"model": "openai/gpt-oss-120b", "temperature": 0.2, "messages": [{"role": "system", "content": sys_prompt}, {"role": "user", "content": f"DFM: {dfm_method}, Mode: {mode}. {specs}"}]}
         r = await client.post(GROQ_URL, headers={"Authorization": f"Bearer {GROQ_API_KEY}"}, json=payload)
@@ -321,7 +333,7 @@ async def generate_sketch(request: Request, file: UploadFile = File(...), prompt
     b64 = base64.b64encode(buf.getvalue()).decode()
     sys_prompt = "Du er maskiningenioer. Aflaes denne haandskitse/foto og skriv KUN ren parametrisk OpenSCAD-kode i mm med Customizer-variabler oeverst og $fn=48;. Ingen markdown."
     async with httpx.AsyncClient(timeout=45) as client:
-        r = await client.post(GROQ_URL, headers={"Authorization": f"Bearer {GROQ_API_KEY}"}, json={"model": "meta-llama/llama-4-scout-17b-16e-instruct", "temperature": 0.2, "messages": [{"role": "system", "content": sys_prompt}, {"role": "user", "content": [{"type": "text", "text": f"DFM: {dfm_method}, Mode: {mode}. Noter: {prompt}"}, {"type": "image_url", "image_url": {"url": f"data:image/jpeg;base64,{b64}"}}]}]})
+        r = await client.post(GROQ_URL, headers={"Authorization": f"Bearer {GROQ_API_KEY}"}, json={"model": await get_groq_vision_model(client), "temperature": 0.2, "messages": [{"role": "system", "content": sys_prompt}, {"role": "user", "content": [{"type": "text", "text": f"DFM: {dfm_method}, Mode: {mode}. Noter: {prompt}"}, {"type": "image_url", "image_url": {"url": f"data:image/jpeg;base64,{b64}"}}]}]})
         if r.status_code != 200:
             raise HTTPException(status_code=502, detail=f"Vision fejl: {r.text}")
         scad = clean_scad(r.json()["choices"][0]["message"]["content"])

@@ -207,10 +207,10 @@ const container = document.getElementById('viewer'), scene = new THREE.Scene();
 scene.background = new THREE.Color(0xdbeafe);
 const camera = new THREE.PerspectiveCamera(45, container.clientWidth / container.clientHeight, 0.1, 3000);
 camera.position.set(90, 90, 90);
-const renderer = new THREE.WebGLRenderer({antialias:true});
+const renderer = new THREE.WebGLRenderer({ antialias:true, preserveDrawingBuffer: true });
 renderer.setSize(container.clientWidth, container.clientHeight);
   renderer.localClippingEnabled = true;
-  window._cadThree = { THREE, scene, renderer };
+  window._cadThree = { THREE, scene, renderer, camera };
   const _origAdd = scene.add.bind(scene);
   scene.add = (...objs) => {
     objs.forEach(obj => {
@@ -536,7 +536,10 @@ window.runLevelCReport = async () => {
     let imgData = '';
     const ctx = window._cadThree;
     if (ctx?.renderer && ctx?.scene && ctx?.renderer.domElement) {
-      try { imgData = ctx.renderer.domElement.toDataURL('image/png'); } catch {}
+      try {
+        if (ctx.camera) ctx.renderer.render(ctx.scene, ctx.camera);
+        imgData = ctx.renderer.domElement.toDataURL('image/png');
+      } catch {}
     }
 
     const r = await fetch('/api/level-c-report', {
@@ -556,10 +559,10 @@ window.runLevelCReport = async () => {
       const fList = (d.level_a_findings && d.level_a_findings.length)
         ? d.level_a_findings.map(f => '<li><b>[' + f.rule_id + ']</b> ' + f.title + ': ' + f.evidence + '</li>').join('')
         : '<li>Ingen afvigelser registreret (0 fejl).</li>';
-      const imgHtml = imgData ? '<div style="text-align:center;margin:16px 0;"><img src="' + imgData + '" style="max-width:100%;max-height:280px;border:1px solid #cbd5e1;border-radius:6px;"></div>' : '';
+      const imgHtml = imgData ? '<div style="text-align:center;margin:16px 0;"><img src="' + imgData + '" style="max-width:100%;max-height:205px;border:1px solid #cbd5e1;border-radius:6px;"></div>' : '';
       win.document.write(
         '<!doctype html><html><head><meta charset="utf-8"><title>Level-C Sign-Off ' + jid + '</title>' +
-        '<style>body{font-family:Segoe UI,Arial,sans-serif;color:#0f172a;margin:32px;line-height:1.45;}h1{color:#1d4ed8;border-bottom:2px solid #1d4ed8;padding-bottom:6px;margin-bottom:4px;}table{width:100%;border-collapse:collapse;margin:14px 0;}th,td{border:1px solid #cbd5e1;padding:8px 10px;text-align:left;font-size:13px;}th{background:#f1f5f9;width:36%;}.badge{display:inline-block;padding:4px 10px;background:#dcfce7;color:#166534;font-weight:700;border-radius:4px;font-size:12px;}@media print{.noprint{display:none;}}</style></head><body>' +
+        '<style>body{font-family:Segoe UI,Arial,sans-serif;color:#0f172a;margin:16px 24px;line-height:1.35;}h1{color:#1d4ed8;border-bottom:2px solid #1d4ed8;padding-bottom:6px;margin-bottom:4px;}table{width:100%;border-collapse:collapse;margin:14px 0;}th,td{border:1px solid #cbd5e1;padding:6px 9px;text-align:left;font-size:12px;}th{background:#f1f5f9;width:36%;}.badge{display:inline-block;padding:4px 10px;background:#dcfce7;color:#166534;font-weight:700;border-radius:4px;font-size:12px;}@page{size:A4;margin:10mm;}@media print{.noprint{display:none;}}</style></head><body>' +
         '<div style="display:flex;justify-content:space-between;align-items:center;"><div><h1>3D-DFM CAD/CAE Produktionsrapport</h1><div style="color:#475569;font-size:13px;">Level-C Engineering Sign-Off & Quality Certificate</div></div><div class="badge">GODKENDT / LEVEL-C</div></div>' +
         imgHtml +
         '<table>' +
@@ -575,7 +578,7 @@ window.runLevelCReport = async () => {
         '<tr><th>Level-B Benchmark Suite</th><td><b>' + d.level_b_benchmark.passed + ' / ' + d.level_b_benchmark.total + ' testcases best\u00e5et</b></td></tr>' +
         '</table>' +
         '<h3>Level-A Deterministisk Regeltjek</h3><ul>' + fList + '</ul>' +
-        '<div style="margin-top:28px;border-top:1px solid #94a3b8;padding-top:10px;font-size:12px;color:#475569;">Genereret af 3D-DFM CAD/CAE AI &bull; Digital sign-off: ' + d.engineer + '</div>' +
+        '<div style="margin-top:14px;border-top:1px solid #94a3b8;padding-top:10px;font-size:12px;color:#475569;">Genereret af 3D-DFM CAD/CAE AI &bull; Digital sign-off: ' + d.engineer + '</div>' +
         '<div class="noprint" style="margin-top:16px;"><button onclick="window.print()" style="padding:10px 18px;background:#1d4ed8;color:#fff;border:none;border-radius:6px;font-weight:700;cursor:pointer;">Gem som PDF / Udskriv</button></div>' +
         '<script>setTimeout(()=>window.print(), 400);<\/script></body></html>'
       );
