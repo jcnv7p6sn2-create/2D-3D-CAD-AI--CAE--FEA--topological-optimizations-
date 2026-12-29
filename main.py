@@ -482,7 +482,8 @@ def optimize_weight(req: WeightOptReq, request: Request):
             w1 = ((hc[:,1]-ha[:,1])*(x-hc[:,0]) + (ha[:,0]-hc[:,0])*(y-hc[:,1])) / den
             zh = np.sort(w0*ha[:,2] + w1*hb[:,2] + (1.0-w0-w1)*hc[:,2])
             inside[ix, iy, :] = (np.searchsorted(zh, zs, side="right") % 2) == 1
-    erode_steps = max(1, int(round(req.shell_mm / step)))
+    eff_shell = min(req.shell_mm, float(np.min(span)) * 0.22)
+    erode_steps = max(1, int(round(eff_shell / step)))
     core = inside.copy()
     for _ in range(erode_steps):
         c_new = core.copy()
@@ -525,11 +526,14 @@ def optimize_weight(req: WeightOptReq, request: Request):
         raise HTTPException(status_code=400, detail=f"Intet sammenhængende indre rum er stort nok ved {req.min_room_pct:.0f}% (kræver >={eff_min_pct:.0f}% vol). Tryk på 'Fyld massiv (Solid)' først, eller skru slideren op.")
 
     shell = inside & (~filtered_core)
-    cell_pitch = min(req.cell_size, max(5.0, float(np.min(span)) * 0.45))
+    c_idx = np.argwhere(filtered_core)
+    c_span = (np.max(c_idx, axis=0) - np.min(c_idx, axis=0) + 1) * step
+    min_c_span = max(float(np.min(c_span)), step * 3.0)
+    cell_pitch = max(3.6, min(req.cell_size, min_c_span * 0.55))
     gx, gy, gz = np.meshgrid(xs, ys, zs, indexing="ij")
     k = 2.0 * np.pi / cell_pitch
     gyroid = np.sin(k * gx) * np.cos(k * gy) + np.sin(k * gy) * np.cos(k * gz) + np.sin(k * gz) * np.cos(k * gx)
-    wall_t = max(req.wall_mm, 0.8)
+    wall_t = max(min(req.wall_mm, cell_pitch * 0.22), min(0.8, step * 1.1))
     thresh = (wall_t / 2.0) * k
     lattice = filtered_core & (np.abs(gyroid) <= thresh)
     solid = shell | lattice
