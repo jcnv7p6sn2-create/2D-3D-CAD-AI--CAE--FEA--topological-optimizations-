@@ -166,12 +166,12 @@ async def get_groq_vision_model(client: httpx.AsyncClient) -> str:
     try:
         r = await client.get("https://groq.com", headers={"Authorization": f"Bearer {GROQ_API_KEY}"})
         if r.status_code == 200:
-            ids = [x["id"] for x in r.json().get("data", []) if "vision" in x["id"].lower() or "scout" in x["id"].lower() or "maverick" in x["id"].lower()]
+            ids = [x["id"] for x in r.json().get("data", []) if any(k in x["id"].lower() for k in ("vision", "scout", "maverick", "vl", "multimodal"))]
             if ids:
                 return ids[0]
     except Exception:
         pass
-    return "llama-3.2-90b-vision-preview"
+    return "meta-llama/llama-4-maverick-17b-128e-instruct"
 
 async def auto_heal_scad(scad: str, err: str) -> str:
     async with httpx.AsyncClient(timeout=30) as c:
