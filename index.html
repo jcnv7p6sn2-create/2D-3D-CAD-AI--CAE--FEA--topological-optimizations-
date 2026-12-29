@@ -64,7 +64,7 @@
         <option value="laser">DFM: Laserskæring (2D)</option>
         <option value="cnc">DFM: CNC-fræsning</option>
       </select>
-      <input type="file" id="revFilesTop" accept=".stl,image/*" multiple style="display:none" title="Upload .STL og/eller op til 3 fotos">
+      <div id="revTopWrap" style="display:none;gap:6px;width:100%"><input type="file" id="revFilesTop" accept=".stl,image/*" multiple style="padding:6px;font-size:.78rem"><button onclick="runGenerate()" style="width:auto;padding:6px 10px;background:#10b981;color:#022c22;font-weight:700;white-space:nowrap">Upload</button></div>
       <select id="mode">
         <option value="3d">Output: 3D (.STL)</option>
         <option value="2d">Output: 2D (.SVG)</option>
@@ -92,7 +92,6 @@
         <input id="revOuter" placeholder="Ydre mål (mm), f.eks. 60x40x15">
         <input id="revHole" placeholder="Hul/aksel (mm), f.eks. Ø12.0">
       </div>
-      <input type="file" id="revFiles" accept=".stl,image/*" multiple>
       <textarea id="promptReverse" rows="2" placeholder="Upload .STL og/eller op til 3 fotos (forfra/side/top) + beskriv pasform eller funktion..."></textarea>
     </div>
     <div id="tab-sketch" class="panel">
@@ -159,7 +158,7 @@ window.setTab = (name, el) => {
   currentTab = name;
   document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
   document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
-  el.classList.add('active'); document.getElementById('tab-' + name).classList.add('active'); document.getElementById('mode').style.display = name==='reverse' ? 'none' : 'block'; document.getElementById('revFilesTop').style.display = name==='reverse' ? 'block' : 'none';
+  el.classList.add('active'); document.getElementById('tab-' + name).classList.add('active'); document.getElementById('mode').style.display = name==='reverse' ? 'none' : 'block'; document.getElementById('revTopWrap').style.display = name==='reverse' ? 'flex' : 'none';
 };
 
 const cvs = document.getElementById('sketchCanvas'), ctx = cvs.getContext('2d');
