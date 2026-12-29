@@ -44,6 +44,18 @@
   .dlbar a{padding:8px 14px;background:#10b981;color:#022c22;font-weight:700;border-radius:8px;text-decoration:none;font-size:.85rem}
   #svgView{display:none;background:#fff;padding:20px;border-radius:12px;max-width:90%;max-height:85%}
 </style>
+<style>
+body { background: linear-gradient(180deg, #b8cde6 0%, #e8f0fa 65%, #ffffff 100%) !important; color: #1e293b !important; }
+main { background: transparent !important; }
+aside, .panel { background: #f4f6f9 !important; border-right: 1px solid #b8c2ce !important; color: #1e293b !important; }
+.hud { background: rgba(241, 245, 249, 0.95) !important; border-bottom: 1px solid #b8c2ce !important; }
+.hud button, .panel button { background: #ffffff !important; color: #0f172a !important; border: 1px solid #94a3b8 !important; font-weight: 600 !important; }
+#btnGen, #btnRender, .tab.active { background: #1d4ed8 !important; color: #ffffff !important; border-color: #1e40af !important; }
+#btnFillSolid { background: #15803d !important; color: #ffffff !important; border-color: #166534 !important; }
+#btnOptWeight { background: #b45309 !important; color: #ffffff !important; border-color: #d97706 !important; }
+textarea.mono, input, select { background: #ffffff !important; color: #0f172a !important; border: 1px solid #94a3b8 !important; }
+#dfmBox, .valbox { background: #ffffff !important; border-left: 4px solid #1d4ed8 !important; color: #1e293b !important; }
+</style>
 </head>
 <body>
 <div id="loginScreen" style="display:none">
@@ -127,17 +139,14 @@
       <button onclick="setView('top')">Top</button>
       <button onclick="setView('front')">Front</button>
       <button onclick="setView('right')">Højre</button>
-      <button onclick="connectSpaceMouse()">3D-mus (WebHID)</button><button id="caeBtn" onclick="runCAE()" style="background:#b91c1c">CAE: Spænding (FEA)</button><button id="reinfBtn" onclick="runReinforce()" style="background:#059669">Auto-forstærk (FoS &gt; 2.5)</button>
+      <button onclick="connectSpaceMouse()">3D-mus (WebHID)</button><button id="caeBtn" onclick="runCAE()" style="background:#b91c1c">CAE: Spaending (FEA)</button><button id="reinfBtn" onclick="runReinforce()" style="background:#059669">Auto-forstaerk (FoS &gt; 2.5)</button>
       <button id="btnFillSolid" onclick="window.runFillSolid()">Fyld massiv (Solid)</button>
       <button id="btnOptWeight" onclick="window.runOptWeight()">Optimer for vægt (Messing)</button>
       <label style="display:inline-flex;align-items:center;gap:4px;font-size:12px;color:#0f172a;background:#fff;padding:4px 8px;border-radius:4px;border:1px solid #94a3b8;">Min. rum: <input id="minRoomSlider" type="range" min="1" max="95" value="85" style="width:65px;accent-color:#b45309;" oninput="document.getElementById('minRoomVal').textContent=this.value+'%'" onchange="if(window._isBrassOptimized) window.runOptWeight()"><span id="minRoomVal">85%</span></label>
-      <label style="display:inline-flex;align-items:center;gap:4px;font-size:12px;color:#0f172a;background:#fff;padding:4px 8px;border-radius:4px;border:1px solid #94a3b8;">Opløsning: <input id="meshResSlider" type="range" min="32" max="92" step="4" value="64" style="width:65px;accent-color:#1d4ed8;" oninput="document.getElementById('meshResVal').textContent=this.value" onchange="if(window._isBrassOptimized) window.runOptWeight()"><span id="meshResVal">64</span></label>
-      <button id="btnResetOrig" onclick="window.restoreOriginalModel()" style="display:none;background:#475569 !important;color:#fff !important;border-color:#334155 !important;">Gendan original</button>
+      <label style="display:inline-flex;align-items:center;gap:4px;font-size:12px;color:#0f172a;background:#fff;padding:4px 8px;border-radius:4px;border:1px solid #94a3b8;">Opløsning: <input id="meshResSlider" type="range" min="32" max="80" step="4" value="56" style="width:65px;accent-color:#1d4ed8;" oninput="document.getElementById('meshResVal').textContent=this.value" onchange="if(window._isBrassOptimized) window.runOptWeight()"><span id="meshResVal">56</span></label>
+      <button id="btnResetOrig" onclick="window.restoreOriginalModel()" style="display:none;background:#475569 !important;color:#fff !important;">Gendan original</button>
       <div style="position:relative;display:inline-block;" onmouseenter="document.getElementById('sliceMenu').style.display='block'" onmouseleave="document.getElementById('sliceMenu').style.display='none'">
         <button id="btnSlice" onclick="window.runToggleSlice()">Snit: Fra</button>
-      </div>
-      <button id="btnLevelB" onclick="window.runLevelBTest()" style="background:#0f172a !important;color:#fff !important;">Level-B Test</button>
-      <button onclick="hardReload()" style="background:#475569;border-color:#64748b">Ryd cache (Dev)</button>
         <div id="sliceMenu" style="display:none;position:absolute;top:100%;left:0;z-index:999;background:#f8fafc;border:1px solid #94a3b8;border-radius:6px;padding:10px;min-width:210px;box-shadow:0 8px 20px rgba(15,23,42,0.18);color:#0f172a;font-size:12px;">
           <div style="font-weight:700;margin-bottom:6px;color:#1d4ed8;">Tværsnit (X / Y / Z)</div>
           <div style="display:flex;gap:4px;margin-bottom:8px;">
@@ -150,7 +159,8 @@
           <div style="margin-top:6px;"><label style="cursor:pointer;"><input type="checkbox" id="sliceFlip" onchange="window.applySliceNow()"> Vend retning</label></div>
         </div>
       </div>
-      
+      <button id="btnLevelB" onclick="window.runLevelBTest()" style="background:#0f172a !important;color:#fff !important;">Level-B Test</button>
+      <button onclick="hardReload()" style="background:#475569;border-color:#64748b">Ryd cache (Dev)</button>
     </div>
     <div id="viewer"></div>
     <div id="svgView"></div>
@@ -200,6 +210,16 @@ const renderer = new THREE.WebGLRenderer({antialias:true});
 renderer.setSize(container.clientWidth, container.clientHeight);
   renderer.localClippingEnabled = true;
   window._cadThree = { THREE, scene, renderer };
+  const _origAdd = scene.add.bind(scene);
+  scene.add = (...objs) => {
+    objs.forEach(obj => {
+      if (obj && obj.type === 'Mesh' && !obj.userData?.isCapPlane) {
+        scene.children.filter(c => c !== obj && c.type === 'Mesh' && !c.userData?.isCapPlane).forEach(old => scene.remove(old));
+      }
+    });
+    return _origAdd(...objs);
+  };
+
 container.appendChild(renderer.domElement);
 
 let useTrackball = true, controls = new TrackballControls(camera, renderer.domElement);
@@ -388,10 +408,10 @@ window.runReinforce = async () => {
       if (mesh) scene.remove(mesh);
       mesh = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({color: 0x10b981, roughness: 0.35}));
       scene.add(mesh);
-      box.innerHTML = '<strong>AI Auto-forstærkning gennemfoert!</strong><br>' + (data.dfm_report || '') + '<br>Klik nu <b>CAE: Spænding (FEA)</b> for at se det nye stress-heatmap.';
+      box.innerHTML = '<strong>AI Auto-forstaerkning gennemfoert!</strong><br>' + (data.dfm_report || '') + '<br>Klik nu <b>CAE: Spaending (FEA)</b> for at se det nye stress-heatmap.';
     });
   } catch (err) {
-    box.textContent = 'Netvaerksfejl ved Auto-forstærk: ' + err.message;
+    box.textContent = 'Netvaerksfejl ved Auto-forstaerk: ' + err.message;
   }
 };
 
@@ -403,6 +423,8 @@ import * as THREE from 'three';
 import { STLLoader } from 'three/addons/loaders/STLLoader.js';
 
 let sliceOn = false, sliceAxis = 'y', slicePct = 50, capMesh = null;
+window._isBrassOptimized = false;
+window._origModelSnap = null;
 
 function setupLights(scene, renderer) {
   if (!scene || scene.userData.pbrOk) return;
@@ -424,35 +446,15 @@ function showStl(url, isBrass) {
     const bb = geom.boundingBox;
     geom.translate(-(bb.min.x + bb.max.x) * 0.5, -bb.min.y, -(bb.min.z + bb.max.z) * 0.5);
     geom.computeVertexNormals();
-
-    const rm = [];
-    ctx.scene.children.forEach(o => { if (o.isMesh || o.isGroup) rm.push(o); });
-    rm.forEach(o => ctx.scene.remove(o));
     capMesh = null;
 
     const dfmTxt = document.getElementById('dfmBox')?.textContent || '';
-    const isInvalidWall = /inf|NaN|Min\. v?g: 0\.0/i.test(dfmTxt);
+    const isInvalidWall = /inf|NaN|Min\. v\u00e6g: 0\.0/i.test(dfmTxt);
     const hasVCol = !!geom.attributes.color && !isInvalidWall;
     const mat = isInvalidWall
-      ? new THREE.MeshPhysicalMaterial({
-          color: 0xfacc15,
-          emissive: 0xeab308,
-          emissiveIntensity: 0.45,
-          transparent: true,
-          opacity: 0.48,
-          roughness: 0.25,
-          depthWrite: false,
-          side: THREE.DoubleSide
-        })
-      : new THREE.MeshPhysicalMaterial({
-          color: hasVCol ? 0xffffff : (isBrass ? 0xd9a74a : 0x38bdf8),
-          vertexColors: hasVCol,
-          metalness: isBrass ? 0.80 : 0.25,
-          roughness: isBrass ? 0.23 : 0.35,
-          clearcoat: isBrass ? 0.35 : 0.1,
-          side: THREE.DoubleSide
-        });
-    const cm = new THREE.Mesh(geom, mat); cm.userData.isCustomStl = true; ctx.scene.add(cm);
+      ? new THREE.MeshPhysicalMaterial({ color: 0xfacc15, emissive: 0xeab308, emissiveIntensity: 0.45, transparent: true, opacity: 0.48, roughness: 0.25, depthWrite: false, side: THREE.DoubleSide })
+      : new THREE.MeshPhysicalMaterial({ color: hasVCol ? 0xffffff : (isBrass ? 0xd9a74a : 0x38bdf8), vertexColors: hasVCol, metalness: isBrass ? 0.80 : 0.25, roughness: isBrass ? 0.23 : 0.35, clearcoat: isBrass ? 0.35 : 0.1, side: THREE.DoubleSide });
+    ctx.scene.add(new THREE.Mesh(geom, mat));
     if (sliceOn) window.applySliceNow();
   });
 }
@@ -486,47 +488,38 @@ window.applySliceNow = () => {
   if (capMesh) { ctx.scene.remove(capMesh); capMesh = null; }
 
   const box = new THREE.Box3();
-  ctx.scene.traverse(o => { if (o.isMesh && o.geometry && o !== capMesh) box.expandByObject(o); });
+  ctx.scene.traverse(o => { if (o.type === 'Mesh' && o.geometry && !o.userData?.isCapPlane) box.expandByObject(o); });
   if (box.isEmpty()) return;
 
   const flip = document.getElementById('sliceFlip')?.checked ? -1 : 1;
   const t = slicePct / 100.0;
-  const pt = new THREE.Vector3(
-    THREE.MathUtils.lerp(box.min.x, box.max.x, t),
-    THREE.MathUtils.lerp(box.min.y, box.max.y, t),
-    THREE.MathUtils.lerp(box.min.z, box.max.z, t)
-  );
-  const normal = new THREE.Vector3(
-    sliceAxis === 'x' ? -flip : 0,
-    sliceAxis === 'y' ? -flip : 0,
-    sliceAxis === 'z' ? -flip : 0
-  );
+  const pt = new THREE.Vector3(THREE.MathUtils.lerp(box.min.x, box.max.x, t), THREE.MathUtils.lerp(box.min.y, box.max.y, t), THREE.MathUtils.lerp(box.min.z, box.max.z, t));
+  const normal = new THREE.Vector3(sliceAxis === 'x' ? -flip : 0, sliceAxis === 'y' ? -flip : 0, sliceAxis === 'z' ? -flip : 0);
   const plane = new THREE.Plane().setFromNormalAndCoplanarPoint(normal, pt);
 
   ctx.scene.traverse(o => {
-    if (o.isMesh && o.material && o !== capMesh) {
+    if (o.type === 'Mesh' && o.material && !o.userData?.isCapPlane) {
       const mats = Array.isArray(o.material) ? o.material : [o.material];
-      mats.forEach(m => {
-        m.clippingPlanes = sliceOn ? [plane] : [];
-        m.side = THREE.DoubleSide;
-        m.needsUpdate = true;
-      });
+      mats.forEach(m => { m.clippingPlanes = sliceOn ? [plane] : []; m.side = THREE.DoubleSide; m.needsUpdate = true; });
     }
   });
 
   if (sliceOn) {
     const sz = new THREE.Vector3(); box.getSize(sz);
     const ms = Math.max(sz.x, sz.y, sz.z) * 1.15;
-    capMesh = new THREE.Mesh(
-      new THREE.PlaneGeometry(ms, ms),
-      new THREE.MeshBasicMaterial({ color: 0x1d4ed8, transparent: true, opacity: 0.14, side: THREE.DoubleSide, depthWrite: false })
-    );
+    capMesh = new THREE.Mesh(new THREE.PlaneGeometry(ms, ms), new THREE.MeshBasicMaterial({ color: 0x1d4ed8, transparent: true, opacity: 0.14, side: THREE.DoubleSide, depthWrite: false }));
+    capMesh.userData.isCapPlane = true;
     capMesh.position.copy(pt);
     capMesh.lookAt(pt.clone().add(normal));
     ctx.scene.add(capMesh);
   }
 };
 
+window.runToggleSlice = () => {
+  sliceOn = !sliceOn;
+  document.getElementById('btnSlice').textContent = sliceOn ? 'Snit: Til (' + sliceAxis.toUpperCase() + ' ' + slicePct + '%)' : 'Snit: Fra';
+  window.applySliceNow();
+};
 
 window.runLevelBTest = async () => {
   const b = document.getElementById('btnLevelB'), t0 = b.textContent;
@@ -538,14 +531,9 @@ window.runLevelBTest = async () => {
     const lines = d.cases.map(c => (c.passed ? '[OK] ' : '[FEJL] ') + c.id + ' ' + c.name + ' -> ' + c.details);
     const db = document.getElementById('dfmBox');
     if (db) db.innerHTML = '<b>Level-B Benchmark (' + d.passed + '/' + d.total + ' bestået):</b><br>' + lines.join('<br>');
+    b.textContent = t0; b.disabled = false;
     alert('Level-B Validering: ' + d.passed + ' af ' + d.total + ' testcases bestået!\n\n' + lines.join('\n'));
-  } catch (e) { alert(e.message); } finally { b.textContent = t0; b.disabled = false; }
-};
-
-window.runToggleSlice = () => {
-  sliceOn = !sliceOn;
-  document.getElementById('btnSlice').textContent = sliceOn ? 'Snit: Til (' + sliceAxis.toUpperCase() + ' ' + slicePct + '%)' : 'Snit: Fra';
-  window.applySliceNow();
+  } catch (e) { b.textContent = t0; b.disabled = false; alert(e.message); }
 };
 
 function getJid() {
@@ -553,29 +541,6 @@ function getJid() {
   const m = a ? a.getAttribute('href').match(/([a-f0-9]{10})\.stl/) : null;
   return m ? m[1] : null;
 }
-
-
-window._isBrassOptimized = false;
-window._origModelSnap = null;
-
-window.restoreOriginalModel = () => {
-  if (!window._origModelSnap) return;
-  window._isBrassOptimized = false;
-  const b = document.getElementById('btnResetOrig');
-  if (b) b.style.display = 'none';
-  updateMeta(window._origModelSnap, false);
-};
-
-document.addEventListener('keydown', (e) => {
-  const tag = (e.target && e.target.tagName) || '';
-  if (e.ctrlKey && e.key === 'Enter' && tag === 'TEXTAREA') {
-    e.preventDefault();
-    document.getElementById('btnRender')?.click();
-  } else if (!e.ctrlKey && !e.metaKey && !e.altKey && e.key.toLowerCase() === 's' && tag !== 'INPUT' && tag !== 'TEXTAREA') {
-    e.preventDefault();
-    window.runToggleSlice?.();
-  }
-});
 
 function updateMeta(d, isBrass) {
   if (isBrass) {
@@ -591,13 +556,20 @@ function updateMeta(d, isBrass) {
   showStl(d.model_url, isBrass);
 }
 
+window.restoreOriginalModel = () => {
+  if (!window._origModelSnap) return;
+  window._isBrassOptimized = false;
+  const b = document.getElementById('btnResetOrig'); if (b) b.style.display = 'none';
+  updateMeta(window._origModelSnap, false);
+};
+
 window.runFillSolid = async () => {
   const jid = getJid();
-  if (!jid) return alert('Gener?r eller upload en 3D-model f?rst.');
+  if (!jid) return alert('Generér eller upload en 3D-model først.');
   const b = document.getElementById('btnFillSolid'), t0 = b.textContent;
   b.textContent = 'Fylder...'; b.disabled = true;
   try {
-    const r = await fetch('/api/fill-solid', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ job_id: jid, resolution: parseInt(document.getElementById('meshResSlider')?.value || '64') }) });
+    const r = await fetch('/api/fill-solid', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ job_id: jid, resolution: parseInt(document.getElementById('meshResSlider')?.value || '56') }) });
     const raw = await r.text(); let d; try { d = JSON.parse(raw); } catch { throw new Error('Serverfejl ' + r.status); }
     if (!r.ok) throw new Error(d.detail || 'Fejl');
     updateMeta(d, false);
@@ -606,7 +578,7 @@ window.runFillSolid = async () => {
 
 window.runOptWeight = async () => {
   const jid = getJid();
-  if (!jid) return alert('Gener?r eller upload en 3D-model f?rst.');
+  if (!jid) return alert('Generér eller upload en 3D-model først.');
   const b = document.getElementById('btnOptWeight'), t0 = b.textContent;
   b.textContent = 'Beregner gitter...'; b.disabled = true;
   try {
@@ -620,6 +592,7 @@ window.runOptWeight = async () => {
         wall_mm: 0.8,
         shell_mm: 1.5,
         min_room_pct: parseFloat(document.getElementById('minRoomSlider')?.value || '85'),
+        resolution: parseInt(document.getElementById('meshResSlider')?.value || '56'),
         dfm_method: 'dmls_brass'
       })
     });
@@ -629,6 +602,11 @@ window.runOptWeight = async () => {
   } catch (e) { alert(e.message); } finally { b.textContent = t0; b.disabled = false; }
 };
 
+document.addEventListener('keydown', (e) => {
+  const tag = (e.target && e.target.tagName) || '';
+  if (e.ctrlKey && e.key === 'Enter' && tag === 'TEXTAREA') { e.preventDefault(); document.getElementById('btnRender')?.click(); }
+  else if (!e.ctrlKey && !e.metaKey && !e.altKey && e.key.toLowerCase() === 's' && tag !== 'INPUT' && tag !== 'TEXTAREA') { e.preventDefault(); window.runToggleSlice?.(); }
+});
 </script>
 </body>
 </html>
