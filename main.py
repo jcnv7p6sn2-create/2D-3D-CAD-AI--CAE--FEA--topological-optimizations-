@@ -424,7 +424,7 @@ def optimize_weight(req: WeightOptReq, request: Request):
     pts = tris.reshape(-1, 3)
     bmin, bmax = pts.min(axis=0), pts.max(axis=0)
     span = bmax - bmin
-    if float(np.min(span)) < 4.5 or info_before["min_wall_mm"] < 4.0:
+    if float(np.min(span)) < 4.5:
         raise HTTPException(status_code=400, detail=f"Emnet er for tyndt ({info_before['min_wall_mm']} mm) til 1,5 mm skal + gitter.")
 
     res_n = 72
