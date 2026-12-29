@@ -173,6 +173,34 @@ async def get_groq_vision_model(client: httpx.AsyncClient) -> str:
         pass
     return "meta-llama/llama-4-maverick-17b-128e-instruct"
 
+
+async def call_groq_chat(messages: list, temperature: float = 0.2, timeout_sec: float = 35.0) -> str:
+    models = [
+        "openai/gpt-oss-120b",
+        "llama-3.3-70b-versatile",
+        "meta-llama/llama-4-maverick-17b-128e-instruct",
+        "qwen/qwen3-32b",
+        "llama-3.1-8b-instant"
+    ]
+    last_err = ""
+    for mid in models:
+        try:
+            r = await HTTP_CLIENT.post(
+                GROQ_URL,
+                headers={"Authorization": f"Bearer {GROQ_API_KEY}"},
+                json={"model": mid, "temperature": temperature, "messages": messages},
+                timeout=timeout_sec
+            )
+            if r.status_code == 200:
+                return clean_scad(r.json()["choices"][0]["message"]["content"])
+            last_err = f"({r.status_code}) {r.text[:160]}"
+            if r.status_code in (429, 404, 400):
+                continue
+            break
+        except Exception as ex:
+            last_err = str(ex)
+    raise HTTPException(status_code=502, detail=f"Alle Groq AI-modeller er optaget/opbrugt for i dag: {last_err}")
+
 async def auto_heal_scad(scad: str, err: str) -> str:
     async with httpx.AsyncClient(timeout=30) as c:
         r = await c.post(GROQ_URL, headers={"Authorization": f"Bearer {GROQ_API_KEY}"}, json={"model": "openai/gpt-oss-120b", "temperature": 0.1, "messages": [{"role": "system", "content": "Ret syntaksfejlen i denne OpenSCAD-kode og byg den oenskede del faerdig med parametriske maal oeverst. Brug KUN standard OpenSCAD-primitiver og ASCII-variabelnavne. Returner KUN koden."}, {"role": "user", "content": f"Fejl:\n{err}\n\nKode:\n{scad}"}]})
@@ -235,16 +263,7 @@ async def generate(req: GenerateReq, request: Request):
     mode_hint = "VIGTIGT: Output er 2D (.SVG) â€” brug KUN 2D-primitiver (square, circle, polygon, text, difference, union). " if req.mode == "2d" else ""
     sys_prompt = "Du er OpenSCAD-generator (2021.01). Foelg brugerens beskrivelse NOEJAGTIGT (hvis brugeren beder om et groft/simpelt udkast, brug faa primitiver og lavt $fn=8; ellers $fn=24). Brug KUN gyldig OpenSCAD-kode uden markdown, engelske variabelnavne uden dubletter med Customizer-kommentarer oeverst og hold koden kort og hurtig. " + dfm_rules
     user_msg = f"[{req.input_type.upper()}] {mode_hint}{req.prompt}" + (f"\n\nOpdater denne kode:\n{req.scad_code}" if req.scad_code.strip() else "")
-    try:
-        async with httpx.AsyncClient(timeout=35) as client:
-            r = await client.post(GROQ_URL, headers={"Authorization": f"Bearer {GROQ_API_KEY}"}, json={"model": "openai/gpt-oss-120b", "temperature": 0.2, "messages": [{"role": "system", "content": sys_prompt}, {"role": "user", "content": user_msg}]})
-            if r.status_code != 200:
-                raise HTTPException(status_code=502, detail=f"Groq API fejl ({r.status_code}): {r.text[:200]}")
-            scad = clean_scad(r.json()["choices"][0]["message"]["content"])
-    except HTTPException:
-        raise
-    except Exception as ex:
-        raise HTTPException(status_code=502, detail=f"Forbindelsesfejl mod Groq AI: {ex}")
+    scad = await call_groq_chat([{"role": "system", "content": sys_prompt}, {"role": "user", "content": user_msg}], temperature=0.2, timeout_sec=35.0)
     try:
         return run_openscad(scad, req.mode, req.dfm_method)
     except HTTPException as e:
