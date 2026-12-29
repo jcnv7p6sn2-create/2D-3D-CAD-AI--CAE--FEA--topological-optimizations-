@@ -55,16 +55,6 @@ aside, .panel { background: #f4f6f9 !important; border-right: 1px solid #b8c2ce 
 #btnOptWeight { background: #b45309 !important; color: #ffffff !important; border-color: #d97706 !important; }
 textarea.mono, input, select { background: #ffffff !important; color: #0f172a !important; border: 1px solid #94a3b8 !important; }
 #dfmBox, .valbox { background: #ffffff !important; border-left: 4px solid #1d4ed8 !important; color: #1e293b !important; }
-</style>
-<style>
-.plc-box { background:#0f172a; color:#e2e8f0; border:1px solid #334155; border-radius:6px; padding:8px 10px; font-family:Consolas,monospace; font-size:11px; line-height:1.55; margin-bottom:4px; }
-.plc-title { display:flex; justify-content:space-between; font-weight:700; color:#38bdf8; border-bottom:1px solid #1e293b; padding-bottom:4px; margin-bottom:5px; }
-.rung { white-space:nowrap; overflow-x:auto; color:#64748b; }
-.rung.energized { color:#4ade80; text-shadow:0 0 6px rgba(74,222,128,0.35); }
-.coil-on { color:#facc15; font-weight:700; }
-.plc-subai { margin-top:6px; display:none; background:#1e293b; border:1px solid #3b82f6; border-radius:4px; padding:6px; }
-</style>
-<style>
 .wiz-box { background:#ffffff; border:1px solid #cbd5e1; border-radius:8px; padding:8px; box-shadow:0 2px 6px rgba(15,23,42,0.06); }
 .wiz-tabs { display:grid; grid-template-columns:1fr 1fr; gap:4px; margin-bottom:7px; }
 .wiz-tab { padding:5px 6px; font-size:11px; font-weight:700; border-radius:5px; border:1px solid #cbd5e1; background:#f1f5f9 !important; color:#475569 !important; cursor:pointer; }
@@ -73,6 +63,11 @@ textarea.mono, input, select { background: #ffffff !important; color: #0f172a !i
 .wstep { background:#f8fafc; border:1px solid #cbd5e1; border-radius:5px; padding:5px 4px; font-size:10px; text-align:center; color:#475569; cursor:pointer; line-height:1.25; font-weight:600; }
 .wstep.active { background:#dbeafe; border-color:#2563eb; color:#1e3a8a; font-weight:700; }
 .wstep.done { background:#dcfce7; border-color:#16a34a; color:#14532d; }
+.plc-box { background:#0f172a; color:#e2e8f0; border:1px solid #334155; border-radius:6px; padding:8px 10px; font-family:Consolas,monospace; font-size:11px; line-height:1.55; }
+.plc-title { display:flex; justify-content:space-between; font-weight:700; color:#38bdf8; border-bottom:1px solid #1e293b; padding-bottom:4px; margin-bottom:5px; }
+.rung { white-space:nowrap; overflow-x:auto; color:#64748b; }
+.rung.energized { color:#4ade80; text-shadow:0 0 6px rgba(74,222,128,0.35); }
+.plc-subai { margin-top:6px; display:none; background:#1e293b; border:1px solid #3b82f6; border-radius:4px; padding:6px; }
 </style>
 </head>
 <body>
@@ -145,12 +140,6 @@ textarea.mono, input, select { background: #ffffff !important; color: #0f172a !i
     <div id="tab-sketch" class="panel">
       <div class="row">
         <input type="file" id="sketchFile" accept="image/*" capture="environment">
-        <textarea id="asciiGrid" class="mono" rows="6" placeholder="Pixelart/ASCII (op til 256x256): # = solid, ^ = ekstra højde, . = tom">##########
-#........#
-#..^^^^..#
-#..^^^^..#
-#........#
-##########</textarea>
         <button class="sec" style="width:90px" onclick="clearCanvas()">Ryd ark</button>
       </div>
       <canvas id="sketchCanvas" width="1024" height="1659"></canvas>
@@ -167,7 +156,7 @@ textarea.mono, input, select { background: #ffffff !important; color: #0f172a !i
     <div id="findingsBox"></div>
     <div id="revActions" class="row" style="display:none"><button class="sec" style="font-size:.75rem;padding:6px" onclick="document.getElementById('sliders').style.display='flex'">1. Vis skydere</button><button class="sec" style="font-size:.75rem;padding:6px" onclick="runCAE()">2. Level A &amp; FEA</button><button class="sec" style="font-size:.75rem;padding:6px" onclick="runReinforce()">3. DFM-forstærk</button></div>
     <div id="sliders" style="display:none"></div>
-    
+    <textarea id="scadCode" class="mono" placeholder="// OpenSCAD-kode vises her..."></textarea>
   
     <div class="plc-box" id="plcLadder">
       <div class="plc-title"><span>LADDER DEBUG CONSOLE &bull; LEVEL-D PLC</span><span id="plcStateTxt" style="color:#4ade80;">RUN [OK]</span></div>
@@ -184,18 +173,22 @@ textarea.mono, input, select { background: #ffffff !important; color: #0f172a !i
       <button id="btnMergeTouch" type="button" onclick="window.runMergeFloating('touch')" style="background:#0f766e !important;color:#fff !important;border:none !important;padding:8px 6px;font-size:12px;">Saml</button>
       <button id="btnMergeGolden" type="button" onclick="window.runMergeFloating('golden')" style="background:#b45309 !important;color:#fff !important;border:none !important;padding:8px 6px;font-size:12px;">Gyldent Snit Overlap (&phi;)</button>
     </div>
-    <button id="btnEnhancedCad" onclick="window.runEnhancedCad()" style="background:linear-gradient(90deg,#1d4ed8,#7c3aed) !important;color:#fff !important;border:none !important;margin-top:4px;font-weight:700 !important;">Enhanced CAD AI (Autopilot)</button>
-    <button id="btnUltraDetail" onclick="window.runUltraDetail()" style="background:#6d28d9 !important;color:#fff !important;border-color:#5b21b6 !important;margin-top:4px;">Ultra detaljegrad & finish (AI)</button>
-  
-    <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:4px;margin-top:4px;">
+    <button id="btnEnhancedCad" type="button" onclick="window.runEnhancedCad()" style="background:linear-gradient(90deg,#1d4ed8,#7c3aed) !important;color:#fff !important;border:none !important;font-weight:700 !important;">Enhanced CAD AI (Autopilot)</button>
+    <button id="btnUltraDetail" type="button" onclick="window.runUltraDetail()" style="background:#6d28d9 !important;color:#fff !important;border:none !important;">Ultra detaljegrad &amp; finish (AI)</button>
+    <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:4px;">
       <button id="btnUndo" type="button" onclick="window.undoLastStep()" style="background:#334155 !important;color:#fff !important;border:none !important;padding:6px 6px;font-size:11px;" disabled>Fortryd (0)</button>
       <button id="btnStartNew" type="button" onclick="window.startNewSession()" style="background:#dc2626 !important;color:#fff !important;border:none !important;padding:6px 6px;font-size:11px;">Start på ny</button>
       <button id="btnClearCache" type="button" onclick="window.clearCacheSoft()" style="padding:6px 6px;font-size:11px;">Ryd cache</button>
     </div>
-  
-    
-  
-    <div style="margin-top:6px;"><div style="font-size:11px;font-weight:700;color:#475569;margin-bottom:3px;">OpenSCAD Kode (Parametrisk)</div><textarea id="scadCode" class="mono" placeholder="// OpenSCAD-kode vises her..."></textarea></div>
+    <div style="margin-top:4px;">
+      <div style="font-size:11px;font-weight:700;color:#475569;margin-bottom:3px;">OpenSCAD Kode (Parametrisk)</div>
+      <textarea id="asciiGrid" class="mono" rows="6" placeholder="Pixelart/ASCII (op til 256x256): # = solid, ^ = ekstra højde, . = tom">##########
+#........#
+#..^^^^..#
+#..^^^^..#
+#........#
+##########</textarea>
+    </div>
   </aside>
   <main>
     <div class="hud">
@@ -204,7 +197,7 @@ textarea.mono, input, select { background: #ffffff !important; color: #0f172a !i
       <button onclick="setView('top')">Top</button>
       <button onclick="setView('front')">Front</button>
       <button onclick="setView('right')">Højre</button>
-      <button onclick="connectSpaceMouse()">3D-mus (WebHID)</button><button id="caeBtn" onclick="runCAE()" style="background:#b91c1c">CAE: Spænding (FEA)</button><button id="btnAutoReinforce" onclick="window.runAutoReinforce()">Auto-forstærk (FoS > 1.0)</button>
+      <button onclick="connectSpaceMouse()">3D-mus (WebHID)</button><button id="caeBtn" onclick="runCAE()" style="background:#b91c1c">CAE: Spaending (FEA)</button><button id="btnAutoReinforce" onclick="window.runAutoReinforce()">Auto-forstærk (FoS > 1.0)</button>
       <button id="btnFillSolid" onclick="window.runFillSolid()">Fyld massiv (Solid)</button>
       <button id="btnOptWeight" onclick="window.runOptWeight()">Optimer for vægt (Messing)</button>
       <label style="display:inline-flex;align-items:center;gap:4px;font-size:12px;color:#0f172a;background:#fff;padding:4px 8px;border-radius:4px;border:1px solid #94a3b8;">Min. rum: <input id="minRoomSlider" type="range" min="1" max="95" value="85" style="width:65px;accent-color:#b45309;" oninput="document.getElementById('minRoomVal').textContent=this.value+'%'" onchange="if(window._isBrassOptimized) window.runOptWeight()"><span id="minRoomVal">85%</span></label>
@@ -474,23 +467,102 @@ window.runReinforce = async () => {
       if (mesh) scene.remove(mesh);
       mesh = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({color: 0x10b981, roughness: 0.35}));
       scene.add(mesh);
-      box.innerHTML = '<strong>AI Auto-forstærkning gennemfoert!</strong><br>' + (data.dfm_report || '') + '<br>Klik nu <b>CAE: Spænding (FEA)</b> for at se det nye stress-heatmap.';
+      box.innerHTML = '<strong>AI Auto-forstaerkning gennemfoert!</strong><br>' + (data.dfm_report || '') + '<br>Klik nu <b>CAE: Spaending (FEA)</b> for at se det nye stress-heatmap.';
     });
   } catch (err) {
-    box.textContent = 'Netvaerksfejl ved Auto-forstærk: ' + err.message;
+    box.textContent = 'Netvaerksfejl ved Auto-forstaerk: ' + err.message;
   }
 };
 
 window.hardReload=async()=>{if('caches'in window){const k=await caches.keys();await Promise.all(k.map(x=>caches.delete(x)));}const u=new URL(location.href);u.searchParams.set('nocache',Date.now());location.replace(u.toString());};
 (function animate(){ requestAnimationFrame(animate); controls.update(); renderer.render(scene, camera); })();
 </script>
+
 <script type="module">
-import * as THREE from 'three';
+﻿import * as THREE from 'three';
 import { STLLoader } from 'three/addons/loaders/STLLoader.js';
 
 let sliceOn = false, sliceAxis = 'y', slicePct = 50, capMesh = null;
 window._isBrassOptimized = false;
 window._origModelSnap = null;
+window._undoStack = [];
+window._currentSnap = null;
+window._wizPath = 'A';
+window._plcHistory = [];
+window._plcSubAiAction = null;
+
+function pushUndo(snap) {
+  if (window._currentSnap && snap && window._currentSnap.model_url !== snap.model_url) {
+    window._undoStack.push(window._currentSnap);
+    if (window._undoStack.length > 20) window._undoStack.shift();
+  }
+  window._currentSnap = snap;
+  const ub = document.getElementById('btnUndo');
+  if (ub) { ub.disabled = window._undoStack.length === 0; ub.textContent = 'Fortryd (' + window._undoStack.length + ')'; }
+}
+
+window.undoLastStep = () => {
+  if (!window._undoStack.length) return;
+  const prev = window._undoStack.pop();
+  window._currentSnap = prev;
+  const ub = document.getElementById('btnUndo');
+  if (ub) { ub.disabled = window._undoStack.length === 0; ub.textContent = 'Fortryd (' + window._undoStack.length + ')'; }
+  updateMeta(prev, false, true);
+};
+
+window.setWizardPath = (path) => {
+  window._wizPath = path;
+  document.getElementById('wTabA')?.classList.toggle('active', path === 'A');
+  document.getElementById('wTabB')?.classList.toggle('active', path === 'B');
+  const sA = document.getElementById('wStepsA'), sB = document.getElementById('wStepsB');
+  if (sA) sA.style.display = path === 'A' ? 'grid' : 'none';
+  if (sB) sB.style.display = path === 'B' ? 'grid' : 'none';
+};
+
+window.markWizardStep = (path, stepNum) => {
+  window.setWizardPath(path);
+  for (let i = 1; i <= 4; i++) {
+    const el = document.getElementById('w' + path + i);
+    if (!el) continue;
+    el.classList.remove('active', 'done');
+    if (i < stepNum) el.classList.add('done');
+    else if (i === stepNum) el.classList.add('active');
+  }
+};
+
+window.plcStep = (stepName) => {
+  window._plcHistory.push(stepName);
+  if (window._plcHistory.length > 6) window._plcHistory.shift();
+  document.getElementById('rung2')?.classList.add('energized');
+  const r3 = document.getElementById('rung3'), box = document.getElementById('plcSubAiBox');
+  const desc = document.getElementById('plcSubAiDesc'), btn = document.getElementById('btnPlcSubAi');
+  const hist = window._plcHistory.join('>');
+  if (hist.includes('MERGE>ULTRA') || hist.includes('ULTRA>MERGE')) {
+    r3?.classList.add('energized'); if (box) box.style.display = 'block';
+    if (desc) desc.textContent = 'Kombi [MERGE + ULTRA]: Kør Enhanced DFM & FEA?';
+    if (btn) btn.textContent = 'Sub-AI: Kør Enhanced CAD AI';
+    window._plcSubAiAction = () => window.runEnhancedCad();
+  } else if (hist.includes('OPT')) {
+    r3?.classList.add('energized'); if (box) box.style.display = 'block';
+    if (desc) desc.textContent = 'Kombi [DMLS GITTER]: Klar til Y-snit (50%) & Level-C!';
+    if (btn) btn.textContent = 'Sub-AI: Åbn Y-snit (50%)';
+    window._plcSubAiAction = () => { window.setSliceAxis('y'); window.updateSlicePct(50); };
+  }
+};
+window.runPlcSubAi = async () => { if (window._plcSubAiAction) await window._plcSubAiAction(); };
+
+async function plcHeartbeat() {
+  const st = document.getElementById('plcStateTxt'), r1 = document.getElementById('rung1');
+  try {
+    const r = await fetch('/api/health');
+    if (r.ok) {
+      const d = await r.json();
+      if (st) { st.textContent = 'RUN [OK] (' + d.disk_free_mb + ' MB)'; st.style.color = '#4ade80'; }
+      r1?.classList.add('energized');
+    } else { if (st) { st.textContent = 'WARN [DEGRADED]'; st.style.color = '#facc15'; } r1?.classList.remove('energized'); }
+  } catch { if (st) { st.textContent = 'FAULT [RECONNECTING]'; st.style.color = '#f87171'; } r1?.classList.remove('energized'); }
+}
+setInterval(plcHeartbeat, 15000); setTimeout(plcHeartbeat, 800);
 
 function setupLights(scene, renderer) {
   if (!scene || scene.userData.pbrOk) return;
@@ -507,15 +579,12 @@ function showStl(url, isBrass) {
   if (!ctx?.scene) return;
   setupLights(ctx.scene, ctx.renderer);
   new STLLoader().load(url + '?t=' + Date.now(), (geom) => {
-    geom.rotateX(-Math.PI / 2);
-    geom.computeBoundingBox();
+    geom.rotateX(-Math.PI / 2); geom.computeBoundingBox();
     const bb = geom.boundingBox;
     geom.translate(-(bb.min.x + bb.max.x) * 0.5, -bb.min.y, -(bb.min.z + bb.max.z) * 0.5);
-    geom.computeVertexNormals();
-    capMesh = null;
-
+    geom.computeVertexNormals(); capMesh = null;
     const dfmTxt = document.getElementById('dfmBox')?.textContent || '';
-    const isInvalidWall = /inf|NaN|Min\. v\u00e6g: 0\.0/i.test(dfmTxt);
+    const isInvalidWall = /inf|NaN|Min\. væg: 0\.0/i.test(dfmTxt);
     const hasVCol = !!geom.attributes.color && !isInvalidWall;
     const mat = isInvalidWall
       ? new THREE.MeshPhysicalMaterial({ color: 0xfacc15, emissive: 0xeab308, emissiveIntensity: 0.45, transparent: true, opacity: 0.48, roughness: 0.25, depthWrite: false, side: THREE.DoubleSide })
@@ -525,179 +594,16 @@ function showStl(url, isBrass) {
   });
 }
 
-window.setSliceAxis = (ax) => {
-  sliceAxis = ax;
-  ['x','y','z'].forEach(k => {
-    const b = document.getElementById('ax' + k.toUpperCase());
-    if (b) {
-      b.style.setProperty('background', k === ax ? '#1d4ed8' : '#ffffff', 'important');
-      b.style.setProperty('color', k === ax ? '#ffffff' : '#0f172a', 'important');
-    }
-  });
-  sliceOn = true;
-  document.getElementById('btnSlice').textContent = 'Snit: Til (' + ax.toUpperCase() + ' ' + slicePct + '%)';
-  window.applySliceNow();
-};
-
-window.updateSlicePct = (val) => {
-  slicePct = parseFloat(val);
-  document.getElementById('slicePctTxt').textContent = slicePct + '%';
-  sliceOn = true;
-  document.getElementById('btnSlice').textContent = 'Snit: Til (' + sliceAxis.toUpperCase() + ' ' + slicePct + '%)';
-  window.applySliceNow();
-};
-
-window.applySliceNow = () => {
-  const ctx = window._cadThree;
-  if (!ctx?.scene) return;
-  if (ctx.renderer) ctx.renderer.localClippingEnabled = sliceOn;
-  if (capMesh) { ctx.scene.remove(capMesh); capMesh = null; }
-
-  const box = new THREE.Box3();
-  ctx.scene.traverse(o => { if (o.type === 'Mesh' && o.geometry && !o.userData?.isCapPlane) box.expandByObject(o); });
-  if (box.isEmpty()) return;
-
-  const flip = document.getElementById('sliceFlip')?.checked ? -1 : 1;
-  const t = slicePct / 100.0;
-  const pt = new THREE.Vector3(THREE.MathUtils.lerp(box.min.x, box.max.x, t), THREE.MathUtils.lerp(box.min.y, box.max.y, t), THREE.MathUtils.lerp(box.min.z, box.max.z, t));
-  const normal = new THREE.Vector3(sliceAxis === 'x' ? -flip : 0, sliceAxis === 'y' ? -flip : 0, sliceAxis === 'z' ? -flip : 0);
-  const plane = new THREE.Plane().setFromNormalAndCoplanarPoint(normal, pt);
-
-  ctx.scene.traverse(o => {
-    if (o.type === 'Mesh' && o.material && !o.userData?.isCapPlane) {
-      const mats = Array.isArray(o.material) ? o.material : [o.material];
-      mats.forEach(m => { m.clippingPlanes = sliceOn ? [plane] : []; m.side = THREE.DoubleSide; m.needsUpdate = true; });
-    }
-  });
-
-  if (sliceOn) {
-    const sz = new THREE.Vector3(); box.getSize(sz);
-    const ms = Math.max(sz.x, sz.y, sz.z) * 1.15;
-    capMesh = new THREE.Mesh(new THREE.PlaneGeometry(ms, ms), new THREE.MeshBasicMaterial({ color: 0x1d4ed8, transparent: true, opacity: 0.14, side: THREE.DoubleSide, depthWrite: false }));
-    capMesh.userData.isCapPlane = true;
-    capMesh.position.copy(pt);
-    capMesh.lookAt(pt.clone().add(normal));
-    ctx.scene.add(capMesh);
-  }
-};
-
-window.runToggleSlice = () => {
-  sliceOn = !sliceOn;
-  document.getElementById('btnSlice').textContent = sliceOn ? 'Snit: Til (' + sliceAxis.toUpperCase() + ' ' + slicePct + '%)' : 'Snit: Fra';
-  window.applySliceNow();
-};
-
-
-window.runLevelCReport = async () => {
-  const jid = getJid();
-  if (!jid) return alert('Gener\u00e9r eller upload en 3D-model f\u00f8rst.');
-  const eng = prompt('Indtast ingeni\u00f8rnavn / initialer til Level-C sign-off:', 'Mads Ryvang');
-  if (eng === null) return;
-  const note = prompt('Eventuel produktionsnote (valgfrit):', 'Godkendt til DMLS-fremstilling') || '';
-  const b = document.getElementById('btnLevelC'), t0 = b.textContent;
-  b.textContent = 'Genererer PDF...'; b.disabled = true;
-  try {
-    // Tag 3D-screenshot fra Three.js canvas foer API-kald
-    let imgData = '';
-    const ctx = window._cadThree;
-    if (ctx?.renderer && ctx?.scene && ctx?.renderer.domElement) {
-      try {
-        if (ctx.camera) ctx.renderer.render(ctx.scene, ctx.camera);
-        imgData = ctx.renderer.domElement.toDataURL('image/png');
-      } catch {}
-    }
-
-    const r = await fetch('/api/level-c-report', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ job_id: jid, engineer: eng, note: note })
-    });
-    const d = await r.json();
-    if (!r.ok) throw new Error(d.detail || 'Level-C fejl');
-
-    const db = document.getElementById('dfmBox');
-    if (db) db.innerHTML = '<b>Level-C PDF Rapport klar (' + jid + '):</b><br>Ingeni\u00f8r: ' + d.engineer + ' | Hash: ' + d.geometry_hash + '<br>V\u00e6gt: ' + d.mass_g + ' g | FoS: ' + d.fea_summary.safety_factor_fos + 'x | Level-B: ' + d.level_b_benchmark.passed + '/' + d.level_b_benchmark.total;
-
-    // Aabn A4 print-klar rapport i nyt vindue og udl\u00f8s Gem som PDF
-    const win = window.open('', '_blank', 'width=900,height=1100');
-    if (win) {
-      const fList = (d.level_a_findings && d.level_a_findings.length)
-        ? d.level_a_findings.map(f => '<li><b>[' + f.rule_id + ']</b> ' + f.title + ': ' + f.evidence + '</li>').join('')
-        : '<li>Ingen afvigelser registreret (0 fejl).</li>';
-      const imgHtml = imgData ? '<div style="text-align:center;margin:16px 0;"><img src="' + imgData + '" style="max-width:100%;max-height:205px;border:1px solid #cbd5e1;border-radius:6px;"></div>' : '';
-      win.document.write(
-        '<!doctype html><html><head><meta charset="utf-8"><title>Level-C Sign-Off ' + jid + '</title>' +
-        '<style>body{font-family:Segoe UI,Arial,sans-serif;color:#0f172a;margin:16px 24px;line-height:1.35;}h1{color:#1d4ed8;border-bottom:2px solid #1d4ed8;padding-bottom:6px;margin-bottom:4px;}table{width:100%;border-collapse:collapse;margin:14px 0;}th,td{border:1px solid #cbd5e1;padding:6px 9px;text-align:left;font-size:12px;}th{background:#f1f5f9;width:36%;}.badge{display:inline-block;padding:4px 10px;background:#dcfce7;color:#166534;font-weight:700;border-radius:4px;font-size:12px;}@page{size:A4;margin:10mm;}@media print{.noprint{display:none;}}</style><style>
-.plc-box { background:#0f172a; color:#e2e8f0; border:1px solid #334155; border-radius:6px; padding:8px 10px; font-family:Consolas,monospace; font-size:11px; line-height:1.55; margin-bottom:4px; }
-.plc-title { display:flex; justify-content:space-between; font-weight:700; color:#38bdf8; border-bottom:1px solid #1e293b; padding-bottom:4px; margin-bottom:5px; }
-.rung { white-space:nowrap; overflow-x:auto; color:#64748b; }
-.rung.energized { color:#4ade80; text-shadow:0 0 6px rgba(74,222,128,0.35); }
-.coil-on { color:#facc15; font-weight:700; }
-.plc-subai { margin-top:6px; display:none; background:#1e293b; border:1px solid #3b82f6; border-radius:4px; padding:6px; }
-</style>
-<style>
-.wiz-box { background:#ffffff; border:1px solid #cbd5e1; border-radius:8px; padding:8px; box-shadow:0 2px 6px rgba(15,23,42,0.06); }
-.wiz-tabs { display:grid; grid-template-columns:1fr 1fr; gap:4px; margin-bottom:7px; }
-.wiz-tab { padding:5px 6px; font-size:11px; font-weight:700; border-radius:5px; border:1px solid #cbd5e1; background:#f1f5f9 !important; color:#475569 !important; cursor:pointer; }
-.wiz-tab.active { background:#1d4ed8 !important; color:#ffffff !important; border-color:#1e40af !important; }
-.wiz-steps { display:grid; grid-template-columns:repeat(4, 1fr); gap:4px; }
-.wstep { background:#f8fafc; border:1px solid #cbd5e1; border-radius:5px; padding:5px 4px; font-size:10px; text-align:center; color:#475569; cursor:pointer; line-height:1.25; font-weight:600; }
-.wstep.active { background:#dbeafe; border-color:#2563eb; color:#1e3a8a; font-weight:700; }
-.wstep.done { background:#dcfce7; border-color:#16a34a; color:#14532d; }
-</style>
-</head><body>' +
-        '<div style="display:flex;justify-content:space-between;align-items:center;"><div><h1>3D-DFM CAD/CAE Produktionsrapport</h1><div style="color:#475569;font-size:13px;">Level-C Engineering Sign-Off & Quality Certificate</div></div><div class="badge">GODKENDT / LEVEL-C</div></div>' +
-        imgHtml +
-        '<table>' +
-        '<tr><th>Job-ID / Geometri-hash</th><td><code>' + d.job_id + '</code> / <code>' + d.geometry_hash + '</code></td></tr>' +
-        '<tr><th>Dato & Tid (UTC)</th><td>' + d.generated_at + '</td></tr>' +
-        '<tr><th>Ansvarlig Ingeni\u00f8r</th><td><b>' + d.engineer + '</b></td></tr>' +
-        '<tr><th>Produktionsnote</th><td>' + (d.engineering_note || '-') + '</td></tr>' +
-        '<tr><th>Fremstillingsmetode & Materiale</th><td>' + d.manufacturing_process.toUpperCase() + ' (' + d.material + ')</td></tr>' +
-        '<tr><th>Ydre Dimensioner (mm)</th><td>' + d.dimensions_mm.join(' &times; ') + ' mm</td></tr>' +
-        '<tr><th>Volumen & Beregnet V\u00e6gt</th><td>' + d.volume_cm3 + ' cm&sup3; / <b>' + d.mass_g + ' g</b></td></tr>' +
-        '<tr><th>Min. Godstykkelse & Vandt\u00e6thed</th><td>' + d.min_wall_mm + ' mm | Vandt\u00e6t: ' + (d.is_watertight ? 'Ja' : 'Nej') + '</td></tr>' +
-        '<tr><th>FEA Sp\u00e6nding & Sikkerhed (FoS)</th><td>' + d.fea_summary.max_stress_mpa + ' MPa (Flydegr\u00e6nse: ' + d.fea_summary.yield_strength_mpa + ' MPa ved ' + d.fea_summary.load_kg + ' kg last) &rarr; <b>FoS = ' + d.fea_summary.safety_factor_fos + 'x</b></td></tr>' +
-        '<tr><th>Level-B Benchmark Suite</th><td><b>' + d.level_b_benchmark.passed + ' / ' + d.level_b_benchmark.total + ' testcases best\u00e5et</b></td></tr>' +
-        '</table>' +
-        '<h3>Level-A Deterministisk Regeltjek</h3><ul>' + fList + '</ul>' +
-        '<div style="margin-top:14px;border-top:1px solid #94a3b8;padding-top:10px;font-size:12px;color:#475569;">Genereret af 3D-DFM CAD/CAE AI &bull; Digital sign-off: ' + d.engineer + '</div>' +
-        '<div class="noprint" style="margin-top:16px;"><button onclick="window.print()" style="padding:10px 18px;background:#1d4ed8;color:#fff;border:none;border-radius:6px;font-weight:700;cursor:pointer;">Gem som PDF / Udskriv</button></div>' +
-        '<script>setTimeout(()=>window.print(), 400);<\/script></body></html>'
-      );
-      win.document.close();
-    }
-  } catch (e) { alert(e.message); } finally { b.textContent = t0; b.disabled = false; }
-};
-
-window.runLevelBTest = async () => {
-  const b = document.getElementById('btnLevelB'), t0 = b.textContent;
-  b.textContent = 'Tester...'; b.disabled = true;
-  try {
-    const r = await fetch('/api/level-b');
-    const d = await r.json();
-    if (!r.ok) throw new Error(d.detail || 'Level-B fejl');
-    const lines = d.cases.map(c => (c.passed ? '[OK] ' : '[FEJL] ') + c.id + ' ' + c.name + ' -> ' + c.details);
-    const db = document.getElementById('dfmBox');
-    if (db) db.innerHTML = '<b>Level-B Benchmark (' + d.passed + '/' + d.total + ' bestået):</b><br>' + lines.join('<br>');
-    b.textContent = t0; b.disabled = false;
-    alert('Level-B Validering: ' + d.passed + ' af ' + d.total + ' testcases bestået!\n\n' + lines.join('\n'));
-  } catch (e) { b.textContent = t0; b.disabled = false; alert(e.message); }
-};
-
 function getJid() {
   const a = document.querySelector('.dlbar a[href$=".stl"]');
   const m = a ? a.getAttribute('href').match(/([a-f0-9]{10})\.stl/) : null;
   return m ? m[1] : null;
 }
 
-function updateMeta(d, isBrass) {
-  if (isBrass) {
-    window._isBrassOptimized = true;
-    const rb = document.getElementById('btnResetOrig'); if (rb) rb.style.display = 'inline-block';
-  } else if (!window._isBrassOptimized) {
-    window._origModelSnap = d;
-  }
+function updateMeta(d, isBrass, skipUndo) {
+  if (!skipUndo) pushUndo(d);
+  if (isBrass) { window._isBrassOptimized = true; const rb = document.getElementById('btnResetOrig'); if (rb) rb.style.display = 'inline-block'; }
+  else if (!window._isBrassOptimized) { window._origModelSnap = d; }
   const a = document.querySelector('.dlbar a[href$=".stl"]'); if (a) a.href = d.model_url;
   const sa = document.querySelector('.dlbar a[href$=".scad"]'); if (sa) sa.href = d.scad_url;
   const ta = document.querySelector('textarea.mono'); if (ta && d.scad_code) ta.value = d.scad_code;
@@ -709,53 +615,161 @@ window.restoreOriginalModel = () => {
   if (!window._origModelSnap) return;
   window._isBrassOptimized = false;
   const b = document.getElementById('btnResetOrig'); if (b) b.style.display = 'none';
-  updateMeta(window._origModelSnap, false);
+  updateMeta(window._origModelSnap, false, true);
+};
+window.setSliceAxis = (ax) => {
+  sliceAxis = ax;
+  ['x','y','z'].forEach(k => { const b = document.getElementById('ax' + k.toUpperCase()); if (b) { b.style.setProperty('background', k === ax ? '#1d4ed8' : '#ffffff', 'important'); b.style.setProperty('color', k === ax ? '#ffffff' : '#0f172a', 'important'); } });
+  sliceOn = true; document.getElementById('btnSlice').textContent = 'Snit: Til (' + ax.toUpperCase() + ' ' + slicePct + '%)';
+  window.applySliceNow();
+};
+window.updateSlicePct = (val) => { slicePct = parseFloat(val); document.getElementById('slicePctTxt').textContent = slicePct + '%'; sliceOn = true; document.getElementById('btnSlice').textContent = 'Snit: Til (' + sliceAxis.toUpperCase() + ' ' + slicePct + '%)'; window.applySliceNow(); };
+window.runToggleSlice = () => { sliceOn = !sliceOn; document.getElementById('btnSlice').textContent = sliceOn ? 'Snit: Til (' + sliceAxis.toUpperCase() + ' ' + slicePct + '%)' : 'Snit: Fra'; window.applySliceNow(); };
+window.applySliceNow = () => {
+  const ctx = window._cadThree; if (!ctx?.scene) return;
+  if (ctx.renderer) ctx.renderer.localClippingEnabled = sliceOn;
+  if (capMesh) { ctx.scene.remove(capMesh); capMesh = null; }
+  const box = new THREE.Box3(); ctx.scene.traverse(o => { if (o.type === 'Mesh' && o.geometry && !o.userData?.isCapPlane) box.expandByObject(o); });
+  if (box.isEmpty()) return;
+  const flip = document.getElementById('sliceFlip')?.checked ? -1 : 1, t = slicePct / 100.0;
+  const pt = new THREE.Vector3(THREE.MathUtils.lerp(box.min.x, box.max.x, t), THREE.MathUtils.lerp(box.min.y, box.max.y, t), THREE.MathUtils.lerp(box.min.z, box.max.z, t));
+  const normal = new THREE.Vector3(sliceAxis === 'x' ? -flip : 0, sliceAxis === 'y' ? -flip : 0, sliceAxis === 'z' ? -flip : 0);
+  const plane = new THREE.Plane().setFromNormalAndCoplanarPoint(normal, pt);
+  ctx.scene.traverse(o => { if (o.type === 'Mesh' && o.material && !o.userData?.isCapPlane) { (Array.isArray(o.material) ? o.material : [o.material]).forEach(m => { m.clippingPlanes = sliceOn ? [plane] : []; m.side = THREE.DoubleSide; m.needsUpdate = true; }); } });
+  if (sliceOn) { const sz = new THREE.Vector3(); box.getSize(sz); const ms = Math.max(sz.x, sz.y, sz.z) * 1.15; capMesh = new THREE.Mesh(new THREE.PlaneGeometry(ms, ms), new THREE.MeshBasicMaterial({ color: 0x1d4ed8, transparent: true, opacity: 0.14, side: THREE.DoubleSide, depthWrite: false })); capMesh.userData.isCapPlane = true; capMesh.position.copy(pt); capMesh.lookAt(pt.clone().add(normal)); ctx.scene.add(capMesh); }
 };
 
-window.runFillSolid = async () => {
-  const jid = getJid();
-  if (!jid) return alert('Generér eller upload en 3D-model først.');
-  const b = document.getElementById('btnFillSolid'), t0 = b.textContent;
-  b.textContent = 'Fylder...'; b.disabled = true;
+async function postJson(url, bodyObj, btnId, busyTxt, onOk) {
+  const b = document.getElementById(btnId), t0 = b ? b.textContent : '';
+  if (b) { b.textContent = busyTxt; b.disabled = true; }
   try {
-    const r = await fetch('/api/fill-solid', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ job_id: jid, resolution: parseInt(document.getElementById('meshResSlider')?.value || '56') }) });
-    const raw = await r.text(); let d; try { d = JSON.parse(raw); } catch { throw new Error('Serverfejl ' + r.status); }
+    const r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(bodyObj) });
+    const raw = await r.text(); let d; try { d = JSON.parse(raw); } catch { throw new Error('Serverfejl (' + r.status + ')'); }
     if (!r.ok) throw new Error(d.detail || 'Fejl');
-    updateMeta(d, false); window.plcStep?.('ACTION');
-  } catch (e) { alert(e.message); } finally { b.textContent = t0; b.disabled = false; }
+    await onOk(d);
+  } catch (e) { alert(e.message); } finally { if (b) { b.textContent = t0; b.disabled = false; } }
+}
+
+window.runMergeFloating = (ovMode = 'golden') => {
+  const scad = document.querySelector('textarea.mono')?.value || ''; if (!scad.trim()) return alert('Generér eller indlæs en 3D-model først.');
+  window.plcStep('MERGE'); window.markWizardStep('A', 2);
+  return postJson('/api/merge-floating', { scad_code: scad, overlap_mode: ovMode, mode: '3d', dfm_method: document.querySelector('select')?.value || 'fdm' }, ovMode === 'touch' ? 'btnMergeTouch' : 'btnMergeGolden', ovMode === 'touch' ? 'Samler...' : 'Gyldent snit...', d => updateMeta(d, false));
+};
+window.runEnhancedCad = () => {
+  const scad = document.querySelector('textarea.mono')?.value || '', pr = document.querySelector('textarea:not(.mono)')?.value || '';
+  if (!scad.trim() && !pr.trim()) return alert('Skriv en beskrivelse eller generér en model først.');
+  window.plcStep('ENHANCED'); window.markWizardStep('A', 2);
+  return postJson('/api/enhanced-cad', { scad_code: scad, prompt: pr, mode: '3d', dfm_method: document.querySelector('select')?.value || 'fdm' }, 'btnEnhancedCad', 'Enhanced CAD AI...', d => updateMeta(d, false));
+};
+window.runUltraDetail = () => {
+  const scad = document.querySelector('textarea.mono')?.value || ''; if (!scad.trim()) return alert('Generér eller indlæs en 3D-model først.');
+  window.plcStep('ULTRA'); window.markWizardStep('A', 2);
+  return postJson('/api/ultra-detail', { scad_code: scad, mode: '3d', dfm_method: document.querySelector('select')?.value || 'fdm' }, 'btnUltraDetail', 'Forfiner (Ultra)...', d => updateMeta(d, false));
+};
+window.runAutoReinforce = () => {
+  const scad = document.querySelector('textarea.mono')?.value || ''; if (!scad.trim()) return alert('Generér eller upload en 3D-model først.');
+  window.markWizardStep('A', 3);
+  return postJson('/api/reinforce', { scad_code: scad, load_kg: 5.0, max_mpa: 50.0, fos: 1.0, dfm_method: document.querySelector('select')?.value || 'fdm' }, 'btnAutoReinforce', 'Forstærker...', d => updateMeta(d, false));
+};
+window.runFillSolid = () => {
+  const jid = getJid(); if (!jid) return alert('Generér eller upload en 3D-model først.');
+  window.markWizardStep('B', 2);
+  return postJson('/api/fill-solid', { job_id: jid, resolution: parseInt(document.getElementById('meshResSlider')?.value || '56') }, 'btnFillSolid', 'Fylder...', d => updateMeta(d, false));
+};
+window.runOptWeight = () => {
+  const jid = getJid(); if (!jid) return alert('Generér eller upload en 3D-model først.');
+  window.plcStep('OPT'); window.markWizardStep('B', 3);
+  return postJson('/api/optimize-weight', { job_id: jid, scad_code: document.querySelector('textarea.mono')?.value || '', cell_size: 8.0, wall_mm: 0.8, shell_mm: 1.5, min_room_pct: parseFloat(document.getElementById('minRoomSlider')?.value || '85'), resolution: parseInt(document.getElementById('meshResSlider')?.value || '56'), dfm_method: 'dmls_brass' }, 'btnOptWeight', 'Beregner gitter...', d => updateMeta(d, true));
+};
+window.runLevelBTest = async () => {
+  const b = document.getElementById('btnLevelB'), t0 = b.textContent; b.textContent = 'Tester...'; b.disabled = true;
+  try {
+    const r = await fetch('/api/level-b'), d = await r.json(); if (!r.ok) throw new Error(d.detail || 'Level-B fejl');
+    const lines = d.cases.map(c => (c.passed ? '[OK] ' : '[FEJL] ') + c.id + ' ' + c.name + ' -> ' + c.details);
+    const db = document.getElementById('dfmBox');
+    if (db) { db.innerHTML = ''; const bEl = document.createElement('b'); bEl.textContent = 'Level-B Benchmark (' + d.passed + '/' + d.total + ' bestået):'; db.appendChild(bEl); lines.forEach(l => { db.appendChild(document.createElement('br')); db.appendChild(document.createTextNode(l)); }); }
+    b.textContent = t0; b.disabled = false;
+    alert('Level-B Validering: ' + d.passed + ' af ' + d.total + ' testcases bestået!\n\n' + lines.join('\n'));
+  } catch (e) { b.textContent = t0; b.disabled = false; alert(e.message); }
 };
 
-window.runOptWeight = async () => {
-  const jid = getJid();
-  if (!jid) return alert('Generér eller upload en 3D-model først.');
-  const b = document.getElementById('btnOptWeight'), t0 = b.textContent;
-  b.textContent = 'Beregner gitter...'; b.disabled = true;
-  try {
-    const r = await fetch('/api/optimize-weight', {
-      method:'POST',
-      headers:{'Content-Type':'application/json'},
-      body: JSON.stringify({
-        job_id: jid,
-        scad_code: document.querySelector('textarea.mono')?.value || '',
-        cell_size: 8.0,
-        wall_mm: 0.8,
-        shell_mm: 1.5,
-        min_room_pct: parseFloat(document.getElementById('minRoomSlider')?.value || '85'),
-        resolution: parseInt(document.getElementById('meshResSlider')?.value || '56'),
-        dfm_method: 'dmls_brass'
-      })
+window.runLevelCReport = () => {
+  const jid = getJid(); if (!jid) return alert('Generér eller upload en 3D-model først.');
+  const eng = prompt('Indtast ingeniørnavn / initialer til Level-C sign-off:', 'Mads Ryvang'); if (eng === null) return;
+  const note = prompt('Eventuel produktionsnote (valgfrit):', 'Godkendt til fremstilling') || '';
+  window.markWizardStep(window._wizPath || 'A', 4);
+  let imgData = ''; const ctx = window._cadThree;
+  if (ctx?.renderer && ctx?.scene) { try { if (ctx.camera) ctx.renderer.render(ctx.scene, ctx.camera); imgData = ctx.renderer.domElement.toDataURL('image/png'); } catch {} }
+  return postJson('/api/level-c-report', { job_id: jid, engineer: eng, note: note }, 'btnLevelC', 'Genererer PDF...', d => {
+    const win = window.open('', '_blank', 'width=900,height=1100');
+    if (!win) return;
+    const doc = win.document;
+    doc.title = 'Level-C ' + jid;
+    const st = doc.createElement('style');
+    st.textContent = '@page{size:A4;margin:10mm;}body{font-family:Segoe UI,Arial,sans-serif;color:#0f172a;margin:16px 24px;line-height:1.35;}h1{color:#1d4ed8;border-bottom:2px solid #1d4ed8;padding-bottom:6px;margin:0;}table{width:100%;border-collapse:collapse;margin:12px 0;}th,td{border:1px solid #cbd5e1;padding:6px 9px;text-align:left;font-size:12px;}th{background:#f1f5f9;width:36%;}.badge{padding:4px 10px;background:#dcfce7;color:#166534;font-weight:700;border-radius:4px;font-size:12px;}@media print{.noprint{display:none;}}';
+    doc.head.appendChild(st);
+    const hdr = doc.createElement('div'); hdr.style.cssText = 'display:flex;justify-content:space-between;align-items:center;';
+    const hLeft = doc.createElement('div'); const h1 = doc.createElement('h1'); h1.textContent = '3D-DFM CAD/CAE Produktionsrapport';
+    const sub = doc.createElement('div'); sub.textContent = 'Level-C Engineering Sign-Off'; hLeft.append(h1, sub);
+    const badge = doc.createElement('div'); badge.className = 'badge'; badge.textContent = 'GODKENDT / LEVEL-C';
+    hdr.append(hLeft, badge); doc.body.appendChild(hdr);
+    if (imgData) {
+      const iw = doc.createElement('div'); iw.style.cssText = 'text-align:center;margin:12px 0;';
+      const im = doc.createElement('img'); im.src = imgData; im.style.cssText = 'max-width:100%;max-height:205px;border:1px solid #cbd5e1;border-radius:6px;';
+      iw.appendChild(im); doc.body.appendChild(iw);
+    }
+    const tbl = doc.createElement('table');
+    const rows = [
+      ['Job-ID / Hash', d.job_id + ' / ' + d.geometry_hash],
+      ['Ingeniør', d.engineer],
+      ['Produktionsnote', d.engineering_note || '-'],
+      ['Dimensioner', d.dimensions_mm.join(' x ') + ' mm'],
+      ['Volumen & Vægt', d.volume_cm3 + ' cm3 / ' + d.mass_g + ' g'],
+      ['Min. væg & Vandtæt', d.min_wall_mm + ' mm | ' + (d.is_watertight ? 'Ja' : 'Nej')],
+      ['FEA Sikkerhed (FoS)', d.fea_summary.max_stress_mpa + ' MPa -> FoS = ' + d.fea_summary.safety_factor_fos + 'x'],
+      ['Level-B Benchmarks', d.level_b_benchmark.passed + '/' + d.level_b_benchmark.total + ' bestået']
+    ];
+    rows.forEach(([k, v]) => {
+      const tr = doc.createElement('tr'), th = doc.createElement('th'), td = doc.createElement('td');
+      th.textContent = k; td.textContent = v; tr.append(th, td); tbl.appendChild(tr);
     });
-    const raw = await r.text(); let d; try { d = JSON.parse(raw); } catch { throw new Error('Serverfejl ' + r.status); }
-    if (!r.ok) throw new Error(d.detail || 'Fejl');
-    updateMeta(d, true); window.plcStep?.('OPT');
-  } catch (e) { alert(e.message); } finally { b.textContent = t0; b.disabled = false; }
+    doc.body.appendChild(tbl);
+    const foot = doc.createElement('div'); foot.style.cssText = 'margin-top:14px;font-size:12px;color:#475569;';
+    foot.textContent = 'Digital sign-off: ' + d.engineer + ' (' + d.generated_at + ')'; doc.body.appendChild(foot);
+    const pDiv = doc.createElement('div'); pDiv.className = 'noprint'; pDiv.style.marginTop = '12px';
+    const pBtn = doc.createElement('button'); pBtn.textContent = 'Gem som PDF'; pBtn.onclick = () => win.print();
+    pDiv.appendChild(pBtn); doc.body.appendChild(pDiv);
+    setTimeout(() => win.print(), 400);
+  });
 };
 
+window.clearCacheSoft = () => postJson('/api/clear-cache', {}, 'btnClearCache', 'Ryder...', d => {
+  const db = document.getElementById('dfmBox');
+  if (db) db.textContent = 'Cache ryddet: ' + (d.removed_files || 0) + ' midlertidige filer fjernet.';
+});
+
+window.startNewSession = () => {
+  const ctx = window._cadThree; if (ctx?.scene) ctx.scene.children.filter(c => c.type === 'Mesh').forEach(m => ctx.scene.remove(m));
+  document.querySelectorAll('textarea').forEach(t => t.value = '');
+  const sl = document.getElementById('sliders'); if (sl) sl.innerHTML = '';
+  const db = document.getElementById('dfmBox'); if (db) db.textContent = 'Klar. Vælg input og tryk Generér CAD.';
+  window._isBrassOptimized = false; window._origModelSnap = null; window._undoStack = []; window._currentSnap = null; window._plcHistory = [];
+  const ub = document.getElementById('btnUndo'); if (ub) { ub.disabled = true; ub.textContent = 'Fortryd (0)'; }
+  const rb = document.getElementById('btnResetOrig'); if (rb) rb.style.display = 'none';
+  const sb = document.getElementById('plcSubAiBox'); if (sb) sb.style.display = 'none';
+  document.getElementById('rung2')?.classList.remove('energized'); document.getElementById('rung3')?.classList.remove('energized');
+  window.markWizardStep(window._wizPath || 'A', 1);
+};
+
+document.getElementById('btnGen')?.addEventListener('click', () => window.markWizardStep('A', 2));
+document.querySelectorAll('.tab').forEach((t, idx) => t.addEventListener('click', () => window.markWizardStep(idx === 2 ? 'B' : 'A', 1)));
 document.addEventListener('keydown', (e) => {
   const tag = (e.target && e.target.tagName) || '';
   if (e.ctrlKey && e.key === 'Enter' && tag === 'TEXTAREA') { e.preventDefault(); document.getElementById('btnRender')?.click(); }
-  else if (!e.ctrlKey && !e.metaKey && !e.altKey && e.key.toLowerCase() === 's' && tag !== 'INPUT' && tag !== 'TEXTAREA') { e.preventDefault(); window.runToggleSlice?.(); }
+  else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z' && tag !== 'TEXTAREA' && tag !== 'INPUT') { e.preventDefault(); window.undoLastStep(); }
+  else if (!e.ctrlKey && !e.metaKey && !e.altKey && e.key.toLowerCase() === 's' && tag !== 'INPUT' && tag !== 'TEXTAREA') { e.preventDefault(); window.runToggleSlice(); }
 });
+
 </script>
 </body>
 </html>
@@ -793,68 +807,4 @@ main{position:relative;background:#020617;display:flex;align-items:center;justif
 #svgView{display:none;background:#fff;padding:20px;border-radius:12px;max-width:90%;max-height:85%}
 `;
 document.head.appendChild(s);
-
-// LEVEL-D PLC LADDER LOGIC & RUNTIME WATCHDOG
-window._plcHistory = [];
-window._plcSubAiAction = null;
-
-window.plcStep = (stepName) => {
-  window._plcHistory.push(stepName);
-  if (window._plcHistory.length > 6) window._plcHistory.shift();
-  const r2 = document.getElementById('rung2');
-  const r3 = document.getElementById('rung3');
-  const box = document.getElementById('plcSubAiBox');
-  const desc = document.getElementById('plcSubAiDesc');
-  const btn = document.getElementById('btnPlcSubAi');
-
-  if (r2) r2.classList.add('energized');
-
-  const hist = window._plcHistory.join('>');
-  if (hist.includes('MERGE>ULTRA') || hist.includes('ULTRA>MERGE')) {
-    if (r3) r3.classList.add('energized');
-    if (box) box.style.display = 'block';
-    if (desc) desc.textContent = 'Kombi [MERGE + ULTRA]: K?r DFM-sikring & FEA-tjek?';
-    if (btn) btn.textContent = 'Sub-AI: K?r Enhanced DFM + FEA';
-    window._plcSubAiAction = async () => { await window.runEnhancedCad(); document.querySelector('button[onclick*="cae"]')?.click(); };
-  } else if (hist.includes('FILL>OPT') || hist.includes('OPT')) {
-    if (r3) r3.classList.add('energized');
-    if (box) box.style.display = 'block';
-    if (desc) desc.textContent = 'Kombi [DMLS GITTER]: Klar til X/Y/Z tv?rsnit & Level-C PDF!';
-    if (btn) btn.textContent = 'Sub-AI: ?bn Y-snit (50%) & Level-C';
-    window._plcSubAiAction = async () => { window.setSliceAxis('y'); window.updateSlicePct(50); };
-  } else if (hist.includes('GEN') || hist.includes('ENHANCED')) {
-    if (r3) r3.classList.add('energized');
-    if (box) box.style.display = 'block';
-    if (desc) desc.textContent = 'Kombi [NY MODEL]: K?r automatisk 1 mm overlap-samling?';
-    if (btn) btn.textContent = 'Sub-AI: Saml sv?vende dele nu';
-    window._plcSubAiAction = async () => { await window.runMergeFloating(); };
-  }
-};
-
-window.runPlcSubAi = async () => {
-  if (window._plcSubAiAction) await window._plcSubAiAction();
-};
-
-// Heartbeat Watchdog hvert 15. sekund
-async function plcHeartbeat() {
-  const st = document.getElementById('plcStateTxt');
-  const r1 = document.getElementById('rung1');
-  try {
-    const r = await fetch('/api/health');
-    const d = await r.json();
-    if (r.ok && d.status === 'OK') {
-      if (st) { st.textContent = 'RUN [OK] (' + d.disk_free_mb + ' MB)'; st.style.color = '#4ade80'; }
-      if (r1) r1.classList.add('energized');
-    } else {
-      if (st) { st.textContent = 'WARN [DEGRADED]'; st.style.color = '#facc15'; }
-      if (r1) r1.classList.remove('energized');
-    }
-  } catch {
-    if (st) { st.textContent = 'FAULT [RECONNECTING]'; st.style.color = '#f87171'; }
-    if (r1) r1.classList.remove('energized');
-  }
-}
-setInterval(plcHeartbeat, 15000);
-setTimeout(plcHeartbeat, 1500);
-
 </script>
