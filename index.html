@@ -64,7 +64,7 @@
         <option value="laser">DFM: Laserskæring (2D)</option>
         <option value="cnc">DFM: CNC-fræsning</option>
       </select>
-      <div id="revTopWrap" style="display:none;gap:6px;width:100%"><input type="file" id="revFilesTop" accept=".stl,image/*" multiple style="padding:6px;font-size:.78rem"><button onclick="runGenerate()" style="width:auto;padding:6px 10px;background:#10b981;color:#022c22;font-weight:700;white-space:nowrap">Upload</button></div>
+      <input type="file" id="revFilesTop" accept=".stl,image/*" multiple style="display:none" title="Upload .STL og/eller op til 3 fotos">
       <select id="mode">
         <option value="3d">Output: 3D (.STL)</option>
         <option value="2d">Output: 2D (.SVG)</option>
@@ -112,7 +112,7 @@
     </div>
     <div class="row">
       <button onclick="runGenerate()">Generér CAD</button>
-      <button class="sec" onclick="runRender()">Opdatér kode</button>
+      <button id="secActionBtn" class="sec" onclick="handleSecAction()">Opdatér kode</button>
     </div>
     <div id="dfmBox">Klar. Vælg input og tryk Generér CAD.</div>
     <div id="findingsBox"></div>
@@ -158,7 +158,7 @@ window.setTab = (name, el) => {
   currentTab = name;
   document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
   document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
-  el.classList.add('active'); document.getElementById('tab-' + name).classList.add('active'); document.getElementById('mode').style.display = name==='reverse' ? 'none' : 'block'; document.getElementById('revTopWrap').style.display = name==='reverse' ? 'flex' : 'none';
+  el.classList.add('active'); document.getElementById('tab-' + name).classList.add('active'); document.getElementById('mode').style.display = name==='reverse' ? 'none' : 'block'; document.getElementById('revFilesTop').style.display = name==='reverse' ? 'block' : 'none'; const sb=document.getElementById('secActionBtn'); if(sb){ sb.textContent = name==='reverse' ? 'Upload STL/Foto' : 'Opdatér kode'; sb.style.background = name==='reverse' ? '#10b981' : ''; sb.style.color = name==='reverse' ? '#022c22' : ''; }
 };
 
 const cvs = document.getElementById('sketchCanvas'), ctx = cvs.getContext('2d');
@@ -294,6 +294,7 @@ window.runGenerate = async () => {
   } catch (e) { box.textContent = e.message; }
 };
 
+window.handleSecAction = () => currentTab === 'reverse' ? window.runGenerate() : window.runRender();
 window.runRender = async () => {
   const box = document.getElementById('dfmBox'); box.textContent = 'Renderer OpenSCAD...';
   try {
