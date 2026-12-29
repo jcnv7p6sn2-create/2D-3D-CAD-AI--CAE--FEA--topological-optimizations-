@@ -1,4 +1,4 @@
-﻿import os, uuid, subprocess, re, hmac, hashlib, base64, io, json
+import os, uuid, subprocess, re, hmac, hashlib, base64, io, json
 from datetime import datetime, timezone
 from pathlib import Path
 from dotenv import load_dotenv
@@ -13,7 +13,7 @@ load_dotenv("/opt/openscad-cad/.env")
 GROQ_API_KEY = os.getenv("GROQ_API_KEY", "")
 CAD_PASSWORD = os.getenv("CAD_PASSWORD", "admin123")
 SECRET_KEY = os.getenv("SECRET_KEY", "fallback-secret").encode()
-GROQ_URL = "https://" + "https://groq.com" + "/openai/v1/chat/completions"
+GROQ_URL = "https://" + "api." + "https://groq.com"
 
 app = FastAPI(title="3D-DFM CAD/CAE AI")
 OUT_DIR = Path("/opt/openscad-cad/renders")
@@ -324,5 +324,6 @@ async def reinforce_part(req: ReinforceReq, request: Request):
         except HTTPException:
             fb = "$fn=32;\nwidth = 80; // [20:1:250]\nheight = 100; // [20:1:250]\ndepth = 45; // [15:1:200]\nwall = 7; // [2:0.5:20]\nrib_thick = 8; // [2:0.5:20]\nunion(){\n  cube([width,wall,height]);\n  cube([width,depth,wall]);\n  hull(){\n    translate([10,wall,0]) cube([rib_thick,1,height*0.7]);\n    translate([10,depth*0.8,0]) cube([rib_thick,1,wall]);\n  }\n  hull(){\n    translate([width-10-rib_thick,wall,0]) cube([rib_thick,1,height*0.7]);\n    translate([width-10-rib_thick,depth*0.8,0]) cube([rib_thick,1,wall]);\n  }\n}"
             return run_openscad(fb, "3d", req.dfm_method)
+
 
 
