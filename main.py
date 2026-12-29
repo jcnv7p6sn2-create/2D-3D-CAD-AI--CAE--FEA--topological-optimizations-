@@ -426,7 +426,6 @@ def optimize_weight(req: WeightOptReq, request: Request):
     if float(np.min(span)) < 4.5 or info_before["min_wall_mm"] < 4.0:
         raise HTTPException(status_code=400, detail=f"Emnet er for tyndt ({info_before['min_wall_mm']} mm) til 1,5 mm skal + gitter.")
 
-    # Dynamisk voxel-oploesning (maks ~95 voxler paa laengste led -> ~1-2 sek beregning)
     res_n = 88
     step = float(np.max(span)) / res_n
     pad = step * 2.0
@@ -435,7 +434,6 @@ def optimize_weight(req: WeightOptReq, request: Request):
     zs = np.arange(bmin[2] - pad, bmax[2] + pad, step, dtype=np.float32)
     nx, ny, nz = len(xs), len(ys), len(zs)
 
-    # Hurtig Z-raycast voxelisering af STL-trekanter
     v0, v1, v2 = tris[:, 0], tris[:, 1], tris[:, 2]
     t_min_x = np.minimum(np.minimum(v0[:, 0], v1[:, 0]), v2[:, 0])
     t_max_x = np.maximum(np.maximum(v0[:, 0], v1[:, 0]), v2[:, 0])
@@ -454,7 +452,6 @@ def optimize_weight(req: WeightOptReq, request: Request):
             if not np.any(my):
                 continue
             a, b, c = sub0[my], sub1[my], sub2[my]
-            # 2D barycentrisk tjek i XY
             d00 = (b[:, 0] - a[:, 0]) * (y - a[:, 1]) - (b[:, 1] - a[:, 1]) * (x - a[:, 0])
             d11 = (c[:, 0] - b[:, 0]) * (y - b[:, 1]) - (c[:, 1] - b[:, 1]) * (x - b[:, 0])
             d22 = (a[:, 0] - c[:, 0]) * (y - c[:, 1]) - (a[:, 1] - c[:, 1]) * (x - c[:, 0])
@@ -471,11 +468,9 @@ def optimize_weight(req: WeightOptReq, request: Request):
             w1 = ((hc[:, 1] - ha[:, 1]) * (x - hc[:, 0]) + (ha[:, 0] - hc[:, 0]) * (y - hc[:, 1])) / denom
             w2 = 1.0 - w0 - w1
             z_hits = np.sort(w0 * ha[:, 2] + w1 * hb[:, 2] + w2 * hc[:, 2])
-            # Odd-even paritet langs Z
             cnt = np.searchsorted(z_hits, zs, side="right")
             inside[ix, iy, :] = (cnt % 2) == 1
 
-    # Beregn indre kerne ved morfologisk erosion (~1.5 mm skal)
     erode_steps = max(1, int(round(req.shell_mm / step)))
     core = inside.copy()
     for _ in range(erode_steps):
@@ -489,8 +484,6 @@ def optimize_weight(req: WeightOptReq, request: Request):
         core = c_new
 
     shell = inside & (~core)
-
-    # 3D Gyroid-gitter i kernen
     cell_pitch = min(req.cell_size, max(5.0, float(np.min(span)) * 0.45))
     gx, gy, gz = np.meshgrid(xs, ys, zs, indexing="ij")
     k = 2.0 * np.pi / cell_pitch
@@ -498,10 +491,8 @@ def optimize_weight(req: WeightOptReq, request: Request):
     wall_t = max(req.wall_mm, 0.8)
     thresh = (wall_t / 2.0) * k
     lattice = core & (np.abs(gyroid) <= thresh)
-
     solid = shell | lattice
 
-    # Bor 2 draenhuller (O 4.5 mm) i bunden af emnet (laveste Z)
     cx, cy = float((bmin[0] + bmax[0]) * 0.5), float((bmin[1] + bmax[1]) * 0.5)
     ox = float(span[0]) * 0.22
     r_hole = 2.25
@@ -510,9 +501,7 @@ def optimize_weight(req: WeightOptReq, request: Request):
         hole_mask = ((gx - hx) ** 2 + (gy - cy) ** 2 <= r_hole ** 2) & (gz <= z_cut_max)
         solid[hole_mask] = False
 
-    # Eksporter eksponerede voxel-flader til vandtaet binaer STL
     face_list = []
-    # +X, -X, +Y, -Y, +Z, -Z
     dirs = [
         (1, 0, 0, [(1,0,0), (1,1,0), (1,1,1), (1,0,1)]),
         (-1, 0, 0, [(0,0,0), (0,0,1), (0,1,1), (0,1,0)]),
@@ -532,10 +521,8 @@ def optimize_weight(req: WeightOptReq, request: Request):
             continue
         base_p = np.column_stack((xs[exp_idx[:, 0]] - step * 0.5, ys[exp_idx[:, 1]] - step * 0.5, zs[exp_idx[:, 2]] - step * 0.5))
         q_pts = [base_p + np.array(q, dtype=np.float32) * step for q in quad]
-        t1 = np.stack([q_pts[0], q_pts[1], q_pts[2]], axis=1)
-        t2 = np.stack([q_pts[0], q_pts[2], q_pts[3]], axis=1)
-        face_list.append(t1)
-        face_list.append(t2)
+        face_list.append(np.stack([q_pts[0], q_pts[1], q_pts[2]], axis=1))
+        face_list.append(np.stack([q_pts[0], q_pts[2], q_pts[3]], axis=1))
 
     if not face_list:
         raise HTTPException(status_code=400, detail="Kunne ikke generere gittergeometri")
@@ -545,7 +532,6 @@ def optimize_weight(req: WeightOptReq, request: Request):
     out_stl = FILES_DIR / f"{job_id}.stl"
     scad_file = FILES_DIR / f"{job_id}.scad"
 
-    # Skriv binaer STL
     n_t = len(all_tris)
     header = b"DMLS Brass Gyroid Lattice".ljust(80, b" ")
     buf = bytearray(header + struct.pack("<I", n_t))
@@ -558,7 +544,6 @@ def optimize_weight(req: WeightOptReq, request: Request):
     out_stl.write_bytes(bytes(buf))
 
     opt_scad = f"""// Vaegtoptimeret til DMLS Messing (3D Gyroid-kerne + 2 draenhuller)
-// Skal: {req.shell_mm} mm | Gyroid celle: {round(cell_pitch,1)} mm | Vaeg: {wall_t} mm | Draenhuller: 2x O 4.5 mm
 scale_x = 1.00; // [0.50:0.01:2.00]
 scale_y = 1.00; // [0.50:0.01:2.00]
 scale_z = 1.00; // [0.50:0.01:2.00]
