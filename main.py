@@ -16,8 +16,8 @@ SECRET_KEY = os.getenv("SECRET_KEY", "fallback-secret").encode()
 GROQ_URL = "https://api.groq.com/openai/v1/chat/completions"
 
 app = FastAPI(title="3D-DFM CAD/CAE AI")
-OUT_DIR = Path("/opt/openscad-cad/renders")
-OUT_DIR.mkdir(parents=True, exist_ok=True)
+FILES_DIR = Path("/opt/openscad-cad/renders")
+FILES_DIR.mkdir(parents=True, exist_ok=True)
 AUDIT_LOG = Path("/opt/openscad-cad/audit_reviews.jsonl")
 
 def make_token() -> str:
@@ -157,11 +157,11 @@ async def auto_heal_scad(scad: str, err: str) -> str:
 
 def run_openscad(scad_code: str, mode: str, dfm_method: str) -> dict:
     job_id = uuid.uuid4().hex[:10]
-    scad_file = OUT_DIR / f"{job_id}.scad"
+    scad_file = FILES_DIR / f"{job_id}.scad"
     ext = "svg" if (mode == "2d" or dfm_method == "laser") else "stl"
     final_scad = f"projection(cut=false) {{\n{scad_code}\n}}" if (ext == "svg" and any(k in scad_code for k in ("cube(", "cylinder(", "sphere(", "linear_extrude"))) else scad_code
     scad_file.write_text(final_scad, encoding="utf-8")
-    out_file = OUT_DIR / f"{job_id}.{ext}"
+    out_file = FILES_DIR / f"{job_id}.{ext}"
     try:
         proc = subprocess.run(["openscad", "-o", str(out_file), str(scad_file)], capture_output=True, text=True, timeout=35)
     except subprocess.TimeoutExpired:
@@ -244,7 +244,7 @@ async def reverse_engineer(
         raw = await f.read()
         if not raw: continue
         if (f.filename or "").lower().endswith(".stl"):
-            tmp_stl = OUT_DIR / f"rev_{uuid.uuid4().hex[:8]}.stl"
+            tmp_stl = FILES_DIR / f"rev_{uuid.uuid4().hex[:8]}.stl"
             tmp_stl.write_bytes(raw)
             try:
                 info = analyze_stl(str(tmp_stl), load_kg=5.0, material="PLA", dfm_method=dfm_method)
@@ -303,7 +303,7 @@ def get_file(filename: str, request: Request):
     check_auth(request)
     if not re.match(r"^[a-f0-9]{10}\.(scad|stl|svg)$", filename):
         raise HTTPException(status_code=400, detail="Ugyldigt filnavn")
-    p = OUT_DIR / filename
+    p = FILES_DIR / filename
     if not p.exists():
         raise HTTPException(status_code=404, detail="Fil ikke fundet")
     return FileResponse(p, filename=filename)
@@ -322,7 +322,7 @@ def run_cae(req: CaeReq, request: Request):
     check_auth(request)
     if not re.match(r"^[a-f0-9]{10}$", req.job_id):
         raise HTTPException(status_code=400, detail="Ugyldigt job_id")
-    stl = OUT_DIR / f"{req.job_id}.stl"
+    stl = FILES_DIR / f"{req.job_id}.stl"
     if not stl.exists():
         raise HTTPException(status_code=404, detail="Generer en 3D STL-model foerst")
     return analyze_stl(str(stl), req.load_kg, req.material, req.dfm_method)
