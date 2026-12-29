@@ -407,67 +407,181 @@ class WeightOptReq(BaseModel):
 @app.post("/api/optimize-weight")
 def optimize_weight(req: WeightOptReq, request: Request):
     check_auth(request)
+    import struct
+    import numpy as np
     if not re.match(r"^[a-f0-9]{10}$", req.job_id):
         raise HTTPException(status_code=400, detail="Ugyldigt job_id")
     src_stl = FILES_DIR / f"{req.job_id}.stl"
     if not src_stl.exists():
         raise HTTPException(status_code=404, detail="Generer eller upload en 3D-model foerst")
+
     info_before = analyze_stl(str(src_stl), load_kg=5.0, material="BRASS", dfm_method="dmls_brass")
     tris = load_stl_tris(str(src_stl))
     if tris.size == 0:
         raise HTTPException(status_code=400, detail="Ugyldig STL-geometri")
+
     pts = tris.reshape(-1, 3)
     bmin, bmax = pts.min(axis=0), pts.max(axis=0)
-    dx, dy, dz = bmax - bmin
-    if min(dx, dy, dz) < 4.5 or info_before["min_wall_mm"] < 4.0:
+    span = bmax - bmin
+    if float(np.min(span)) < 4.5 or info_before["min_wall_mm"] < 4.0:
         raise HTTPException(status_code=400, detail=f"Emnet er for tyndt ({info_before['min_wall_mm']} mm) til 1,5 mm skal + gitter.")
-    cx, cy = (bmin[0] + bmax[0]) / 2.0, (bmin[1] + bmax[1]) / 2.0
-    ox = dx * 0.22
-    opt_scad = f"""// Vaegtoptimeret til DMLS Messing
-shell_thick = {req.shell_mm}; // [1.0:0.1:3.0]
-cell_pitch = {min(req.cell_size, max(4.5, round(min(dx, dy, dz) * 0.45, 1)))}; // [4.0:0.5:14.0]
-strut_thick = {max(req.wall_mm, 0.8)}; // [0.8:0.1:2.0]
-drain_dia = 4.5; // [4.0:0.5:8.0]
-module base_part() {{ import("{req.job_id}.stl", convexity=10); }}
-module inner_void() {{
-  minkowski() {{
-    difference() {{
-      translate([{bmin[0]-3}, {bmin[1]-3}, {bmin[2]-3}]) cube([{dx+6}, {dy+6}, {dz+6}]);
-      base_part();
-    }}
-    sphere(r=shell_thick, $fn=10);
-  }}
-}}
-module self_supporting_lattice() {{
-  intersection() {{
-    difference() {{ base_part(); inner_void(); }}
-    union() {{
-      for (x = [{bmin[0]} : cell_pitch : {bmax[0]}])
-        for (z = [{bmin[2]} : cell_pitch : {bmax[2]}]) {{
-          translate([x, {cy}, z]) rotate([0, 45, 0]) cube([strut_thick, {dy+10}, strut_thick], center=true);
-          translate([x, {cy}, z]) rotate([0, -45, 0]) cube([strut_thick, {dy+10}, strut_thick], center=true);
-        }}
-      for (y = [{bmin[1]} : cell_pitch : {bmax[1]}])
-        for (z = [{bmin[2]} : cell_pitch : {bmax[2]}]) {{
-          translate([{cx}, y, z]) rotate([45, 0, 0]) cube([{dx+10}, strut_thick, strut_thick], center=true);
-          translate([{cx}, y, z]) rotate([-45, 0, 0]) cube([{dx+10}, strut_thick, strut_thick], center=true);
-        }}
-    }}
-  }}
-}}
-difference() {{
-  union() {{
-    intersection() {{ base_part(); inner_void(); }}
-    self_supporting_lattice();
-  }}
-  translate([{cx - ox}, {cy}, {bmin[2] - 0.5}]) cylinder(d=drain_dia, h=shell_thick + 4.0, $fn=20);
-  translate([{cx + ox}, {cy}, {bmin[2] - 0.5}]) cylinder(d=drain_dia, h=shell_thick + 4.0, $fn=20);
-}}
+
+    # Dynamisk voxel-oploesning (maks ~95 voxler paa laengste led -> ~1-2 sek beregning)
+    res_n = 88
+    step = float(np.max(span)) / res_n
+    pad = step * 2.0
+    xs = np.arange(bmin[0] - pad, bmax[0] + pad, step, dtype=np.float32)
+    ys = np.arange(bmin[1] - pad, bmax[1] + pad, step, dtype=np.float32)
+    zs = np.arange(bmin[2] - pad, bmax[2] + pad, step, dtype=np.float32)
+    nx, ny, nz = len(xs), len(ys), len(zs)
+
+    # Hurtig Z-raycast voxelisering af STL-trekanter
+    v0, v1, v2 = tris[:, 0], tris[:, 1], tris[:, 2]
+    t_min_x = np.minimum(np.minimum(v0[:, 0], v1[:, 0]), v2[:, 0])
+    t_max_x = np.maximum(np.maximum(v0[:, 0], v1[:, 0]), v2[:, 0])
+    t_min_y = np.minimum(np.minimum(v0[:, 1], v1[:, 1]), v2[:, 1])
+    t_max_y = np.maximum(np.maximum(v0[:, 1], v1[:, 1]), v2[:, 1])
+
+    inside = np.zeros((nx, ny, nz), dtype=bool)
+    for ix, x in enumerate(xs):
+        mx = (t_min_x <= x) & (t_max_x >= x)
+        if not np.any(mx):
+            continue
+        sub0, sub1, sub2 = v0[mx], v1[mx], v2[mx]
+        s_miny, s_maxy = t_min_y[mx], t_max_y[mx]
+        for iy, y in enumerate(ys):
+            my = (s_miny <= y) & (s_maxy >= y)
+            if not np.any(my):
+                continue
+            a, b, c = sub0[my], sub1[my], sub2[my]
+            # 2D barycentrisk tjek i XY
+            d00 = (b[:, 0] - a[:, 0]) * (y - a[:, 1]) - (b[:, 1] - a[:, 1]) * (x - a[:, 0])
+            d11 = (c[:, 0] - b[:, 0]) * (y - b[:, 1]) - (c[:, 1] - b[:, 1]) * (x - b[:, 0])
+            d22 = (a[:, 0] - c[:, 0]) * (y - c[:, 1]) - (a[:, 1] - c[:, 1]) * (x - c[:, 0])
+            hit = ((d00 >= 0) & (d11 >= 0) & (d22 >= 0)) | ((d00 <= 0) & (d11 <= 0) & (d22 <= 0))
+            if not np.any(hit):
+                continue
+            ha, hb, hc = a[hit], b[hit], c[hit]
+            denom = (hb[:, 1] - hc[:, 1]) * (ha[:, 0] - hc[:, 0]) + (hc[:, 0] - hb[:, 0]) * (ha[:, 1] - hc[:, 1])
+            ok = np.abs(denom) > 1e-8
+            if not np.any(ok):
+                continue
+            ha, hb, hc, denom = ha[ok], hb[ok], hc[ok], denom[ok]
+            w0 = ((hb[:, 1] - hc[:, 1]) * (x - hc[:, 0]) + (hc[:, 0] - hb[:, 0]) * (y - hc[:, 1])) / denom
+            w1 = ((hc[:, 1] - ha[:, 1]) * (x - hc[:, 0]) + (ha[:, 0] - hc[:, 0]) * (y - hc[:, 1])) / denom
+            w2 = 1.0 - w0 - w1
+            z_hits = np.sort(w0 * ha[:, 2] + w1 * hb[:, 2] + w2 * hc[:, 2])
+            # Odd-even paritet langs Z
+            cnt = np.searchsorted(z_hits, zs, side="right")
+            inside[ix, iy, :] = (cnt % 2) == 1
+
+    # Beregn indre kerne ved morfologisk erosion (~1.5 mm skal)
+    erode_steps = max(1, int(round(req.shell_mm / step)))
+    core = inside.copy()
+    for _ in range(erode_steps):
+        c_new = core.copy()
+        c_new[1:, :, :] &= core[:-1, :, :]
+        c_new[:-1, :, :] &= core[1:, :, :]
+        c_new[:, 1:, :] &= core[:, :-1, :]
+        c_new[:, :-1, :] &= core[:, 1:, :]
+        c_new[:, :, 1:] &= core[:, :, :-1]
+        c_new[:, :, :-1] &= core[:, :, 1:]
+        core = c_new
+
+    shell = inside & (~core)
+
+    # 3D Gyroid-gitter i kernen
+    cell_pitch = min(req.cell_size, max(5.0, float(np.min(span)) * 0.45))
+    gx, gy, gz = np.meshgrid(xs, ys, zs, indexing="ij")
+    k = 2.0 * np.pi / cell_pitch
+    gyroid = np.sin(k * gx) * np.cos(k * gy) + np.sin(k * gy) * np.cos(k * gz) + np.sin(k * gz) * np.cos(k * gx)
+    wall_t = max(req.wall_mm, 0.8)
+    thresh = (wall_t / 2.0) * k
+    lattice = core & (np.abs(gyroid) <= thresh)
+
+    solid = shell | lattice
+
+    # Bor 2 draenhuller (O 4.5 mm) i bunden af emnet (laveste Z)
+    cx, cy = float((bmin[0] + bmax[0]) * 0.5), float((bmin[1] + bmax[1]) * 0.5)
+    ox = float(span[0]) * 0.22
+    r_hole = 2.25
+    z_cut_max = float(bmin[2]) + req.shell_mm + step * 3.0
+    for hx in (cx - ox, cx + ox):
+        hole_mask = ((gx - hx) ** 2 + (gy - cy) ** 2 <= r_hole ** 2) & (gz <= z_cut_max)
+        solid[hole_mask] = False
+
+    # Eksporter eksponerede voxel-flader til vandtaet binaer STL
+    face_list = []
+    # +X, -X, +Y, -Y, +Z, -Z
+    dirs = [
+        (1, 0, 0, [(1,0,0), (1,1,0), (1,1,1), (1,0,1)]),
+        (-1, 0, 0, [(0,0,0), (0,0,1), (0,1,1), (0,1,0)]),
+        (0, 1, 0, [(0,1,0), (0,1,1), (1,1,1), (1,1,0)]),
+        (0, -1, 0, [(0,0,0), (1,0,0), (1,0,1), (0,0,1)]),
+        (0, 0, 1, [(0,0,1), (1,0,1), (1,1,1), (0,1,1)]),
+        (0, 0, -1, [(0,0,0), (0,1,0), (1,1,0), (1,0,0)])
+    ]
+    for dx_i, dy_i, dz_i, quad in dirs:
+        nbr = np.zeros_like(solid)
+        sx0, sx1 = max(0, -dx_i), nx - max(0, dx_i)
+        sy0, sy1 = max(0, -dy_i), ny - max(0, dy_i)
+        sz0, sz1 = max(0, -dz_i), nz - max(0, dz_i)
+        nbr[sx0:sx1, sy0:sy1, sz0:sz1] = solid[sx0+dx_i:sx1+dx_i, sy0+dy_i:sy1+dy_i, sz0+dz_i:sz1+dz_i]
+        exp_idx = np.argwhere(solid & (~nbr))
+        if exp_idx.size == 0:
+            continue
+        base_p = np.column_stack((xs[exp_idx[:, 0]] - step * 0.5, ys[exp_idx[:, 1]] - step * 0.5, zs[exp_idx[:, 2]] - step * 0.5))
+        q_pts = [base_p + np.array(q, dtype=np.float32) * step for q in quad]
+        t1 = np.stack([q_pts[0], q_pts[1], q_pts[2]], axis=1)
+        t2 = np.stack([q_pts[0], q_pts[2], q_pts[3]], axis=1)
+        face_list.append(t1)
+        face_list.append(t2)
+
+    if not face_list:
+        raise HTTPException(status_code=400, detail="Kunne ikke generere gittergeometri")
+
+    all_tris = np.concatenate(face_list, axis=0).astype(np.float32)
+    job_id = uuid.uuid4().hex[:10]
+    out_stl = FILES_DIR / f"{job_id}.stl"
+    scad_file = FILES_DIR / f"{job_id}.scad"
+
+    # Skriv binaer STL
+    n_t = len(all_tris)
+    header = b"DMLS Brass Gyroid Lattice".ljust(80, b" ")
+    buf = bytearray(header + struct.pack("<I", n_t))
+    rec = np.zeros((n_t, 50), dtype=np.uint8)
+    v_cross = np.cross(all_tris[:, 1] - all_tris[:, 0], all_tris[:, 2] - all_tris[:, 0])
+    v_norm = v_cross / np.maximum(np.linalg.norm(v_cross, axis=1, keepdims=True), 1e-9)
+    rec[:, 0:12] = np.frombuffer(v_norm.astype(np.float32).tobytes(), dtype=np.uint8).reshape(n_t, 12)
+    rec[:, 12:48] = np.frombuffer(all_tris.tobytes(), dtype=np.uint8).reshape(n_t, 36)
+    buf.extend(rec.tobytes())
+    out_stl.write_bytes(bytes(buf))
+
+    opt_scad = f"""// Vaegtoptimeret til DMLS Messing (3D Gyroid-kerne + 2 draenhuller)
+// Skal: {req.shell_mm} mm | Gyroid celle: {round(cell_pitch,1)} mm | Vaeg: {wall_t} mm | Draenhuller: 2x O 4.5 mm
+scale_x = 1.00; // [0.50:0.01:2.00]
+scale_y = 1.00; // [0.50:0.01:2.00]
+scale_z = 1.00; // [0.50:0.01:2.00]
+scale([scale_x, scale_y, scale_z])
+  import("{job_id}.stl", convexity=10);
 """
-    res = run_openscad(opt_scad, "3d", "dmls_brass")
-    out_stl = FILES_DIR / f"{res['job_id']}.stl"
+    scad_file.write_text(opt_scad, encoding="utf-8")
+
     info_after = analyze_stl(str(out_stl), load_kg=5.0, material="BRASS", dfm_method="dmls_brass")
     saved_g = round(info_before["mass_g"] - info_after["mass_g"], 1)
     saved_pct = round((saved_g / max(info_before["mass_g"], 0.1)) * 100, 1)
-    res["dfm_notes"].insert(0, f"Messing (DMLS): Vaegt reduceret fra {info_before['mass_g']} g til {info_after['mass_g']} g (-{saved_g} g / -{saved_pct}%)")
-    return res
+    notes = [
+        f"Messing (DMLS): Vaegt reduceret fra {info_before['mass_g']} g til {info_after['mass_g']} g (-{saved_g} g / -{saved_pct}%)",
+        "DMLS Messing: 1,5 mm solid skal, selvb?rende 3D Gyroid-kerne (>=0,8 mm) og 2 bund-dr?nhuller (? 4,5 mm).",
+        f"Mesh klar: {round(out_stl.stat().st_size / 1024, 1)} KB STL | Min. v?g: {info_after['min_wall_mm']} mm | Vandt?t: {'Ja' if info_after['is_watertight'] else 'NEJ'}"
+    ]
+    return {
+        "job_id": job_id, "ext": "stl", "scad_code": opt_scad,
+        "scad_url": f"/files/{job_id}.scad", "model_url": f"/files/{job_id}.stl",
+        "params": extract_params(opt_scad), "dfm_notes": notes,
+        "validation": {
+            "schema_version": info_after["schema_version"], "geometry_hash": info_after["geometry_hash"],
+            "is_watertight": info_after["is_watertight"], "min_wall_mm": info_after["min_wall_mm"],
+            "findings": info_after["findings"]
+        }
+    }
