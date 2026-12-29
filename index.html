@@ -130,6 +130,7 @@
       <button onclick="setView('right')">Højre</button>
       <button onclick="connectSpaceMouse()">3D-mus (WebHID)</button><button id="caeBtn" onclick="runCAE()" style="background:#b91c1c">CAE: Spaending (FEA)</button><button id="reinfBtn" onclick="runReinforce()" style="background:#059669">Auto-forstaerk (FoS &gt; 2.5)</button>
       <button id="btnOptWeight" style="background:#b45309;border-color:#f59e0b;">Optimer for v?gt (Messing)</button>
+      <label style="display:inline-flex;align-items:center;gap:4px;font-size:12px;color:#fcd34d;background:#1e293b;padding:4px 8px;border-radius:6px;border:1px solid #475569;">Min. rum: <input id="minRoomSlider" type="range" min="1" max="50" value="10" style="width:70px;accent-color:#f59e0b;" oninput="document.getElementById('minRoomVal').textContent=this.value+'%'"><span id="minRoomVal">10%</span></label>
       <button id="btnSlice">Snit: Fra</button>
       <button onclick="hardReload()" style="background:#475569;border-color:#64748b">Ryd cache (Dev)</button>
     </div>
@@ -405,6 +406,7 @@ window.hardReload=async()=>{if('caches'in window){const k=await caches.keys();aw
             cell_size: 8.0,
             wall_mm: 0.8,
             shell_mm: 1.5,
+          min_room_pct: parseFloat(document.getElementById('minRoomSlider')?.value || '10'),
             dfm_method: 'dmls_brass'
           })
         });
@@ -486,6 +488,7 @@ if (btnOpt) {
           cell_size: 7.0,
           wall_mm: 0.8,
           shell_mm: 1.5,
+          min_room_pct: parseFloat(document.getElementById('minRoomSlider')?.value || '10'),
           dfm_method: 'dmls_brass'
         })
       });

@@ -402,6 +402,7 @@ class WeightOptReq(BaseModel):
     cell_size: float = 8.0
     wall_mm: float = 0.8
     shell_mm: float = 1.5
+    min_room_pct: float = 10.0
     dfm_method: str = "dmls_brass"
 
 @app.post("/api/optimize-weight")
@@ -483,23 +484,51 @@ def optimize_weight(req: WeightOptReq, request: Request):
         c_new[:, :, :-1] &= core[:, :, 1:]
         core = c_new
 
-    shell = inside & (~core)
+    total_voxels = max(int(np.sum(inside)), 1)
+    min_comp_voxels = max(1, int(total_voxels * (req.min_room_pct / 100.0)))
+    visited = np.zeros_like(core)
+    filtered_core = np.zeros_like(core)
+    room_centers = []
+    for start in np.argwhere(core):
+        sx_i, sy_i, sz_i = int(start[0]), int(start[1]), int(start[2])
+        if visited[sx_i, sy_i, sz_i]:
+            continue
+        stack = [(sx_i, sy_i, sz_i)]
+        visited[sx_i, sy_i, sz_i] = True
+        comp = []
+        while stack:
+            cx_i, cy_i, cz_i = stack.pop()
+            comp.append((cx_i, cy_i, cz_i))
+            for dx_n, dy_n, dz_n in ((1,0,0),(-1,0,0),(0,1,0),(0,-1,0),(0,0,1),(0,0,-1)):
+                nx_i, ny_i, nz_i = cx_i + dx_n, cy_i + dy_n, cz_i + dz_n
+                if 0 <= nx_i < nx and 0 <= ny_i < ny and 0 <= nz_i < nz:
+                    if core[nx_i, ny_i, nz_i] and not visited[nx_i, ny_i, nz_i]:
+                        visited[nx_i, ny_i, nz_i] = True
+                        stack.append((nx_i, ny_i, nz_i))
+        if len(comp) >= min_comp_voxels:
+            arr = np.array(comp, dtype=np.int32)
+            filtered_core[arr[:, 0], arr[:, 1], arr[:, 2]] = True
+            room_centers.append((float(np.mean(xs[arr[:, 0]])), float(np.mean(ys[arr[:, 1]])), float(np.min(zs[arr[:, 2]]))))
+
+    if not np.any(filtered_core):
+        raise HTTPException(status_code=400, detail=f"Ingen sammenh?ngende indre rum er mindst {req.min_room_pct}% af volumen. S?nk procent-slideren.")
+
+    shell = inside & (~filtered_core)
     cell_pitch = min(req.cell_size, max(5.0, float(np.min(span)) * 0.45))
     gx, gy, gz = np.meshgrid(xs, ys, zs, indexing="ij")
     k = 2.0 * np.pi / cell_pitch
     gyroid = np.sin(k * gx) * np.cos(k * gy) + np.sin(k * gy) * np.cos(k * gz) + np.sin(k * gz) * np.cos(k * gx)
     wall_t = max(req.wall_mm, 0.8)
     thresh = (wall_t / 2.0) * k
-    lattice = core & (np.abs(gyroid) <= thresh)
+    lattice = filtered_core & (np.abs(gyroid) <= thresh)
     solid = shell | lattice
 
-    cx, cy = float((bmin[0] + bmax[0]) * 0.5), float((bmin[1] + bmax[1]) * 0.5)
-    ox = float(span[0]) * 0.22
     r_hole = 2.25
-    z_cut_max = float(bmin[2]) + req.shell_mm + step * 3.0
-    for hx in (cx - ox, cx + ox):
-        hole_mask = ((gx - hx) ** 2 + (gy - cy) ** 2 <= r_hole ** 2) & (gz <= z_cut_max)
-        solid[hole_mask] = False
+    for rx, ry, rz_min in room_centers:
+        for ox in (-float(span[0]) * 0.15, float(span[0]) * 0.15):
+            hx = rx + ox
+            hole_mask = ((gx - hx) ** 2 + (gy - ry) ** 2 <= r_hole ** 2) & (gz <= rz_min + step * 2.0)
+            solid[hole_mask] = False
 
     face_list = []
     dirs = [
@@ -533,7 +562,7 @@ def optimize_weight(req: WeightOptReq, request: Request):
     scad_file = FILES_DIR / f"{job_id}.scad"
 
     n_t = len(all_tris)
-    header = b"DMLS Brass Gyroid Lattice".ljust(80, b" ")
+    header = b"DMLS Brass Gyroid Lattice".ljust(80, b"")
     buf = bytearray(header + struct.pack("<I", n_t))
     rec = np.zeros((n_t, 50), dtype=np.uint8)
     v_cross = np.cross(all_tris[:, 1] - all_tris[:, 0], all_tris[:, 2] - all_tris[:, 0])
@@ -557,7 +586,7 @@ scale([scale_x, scale_y, scale_z])
     saved_pct = round((saved_g / max(info_before["mass_g"], 0.1)) * 100, 1)
     notes = [
         f"Messing (DMLS): Vaegt reduceret fra {info_before['mass_g']} g til {info_after['mass_g']} g (-{saved_g} g / -{saved_pct}%)",
-        "DMLS Messing: 1,5 mm solid skal, selvb?rende 3D Gyroid-kerne (>=0,8 mm) og 2 bund-dr?nhuller (? 4,5 mm).",
+        f"DMLS Messing: {len(room_centers)} gitterrum (>={req.min_room_pct}% vol), 1,5 mm skal, selvb?rende 3D Gyroid-kerne (>=0,8 mm) og 2 bund-dr?nhuller (? 4,5 mm).",
         f"Mesh klar: {round(out_stl.stat().st_size / 1024, 1)} KB STL | Min. v?g: {info_after['min_wall_mm']} mm | Vandt?t: {'Ja' if info_after['is_watertight'] else 'NEJ'}"
     ]
     return {
