@@ -44,18 +44,6 @@
   .dlbar a{padding:8px 14px;background:#10b981;color:#022c22;font-weight:700;border-radius:8px;text-decoration:none;font-size:.85rem}
   #svgView{display:none;background:#fff;padding:20px;border-radius:12px;max-width:90%;max-height:85%}
 </style>
-<!-- /* SW_HEAD_OVERRIDES */ -->
-<style>
-body { background: linear-gradient(180deg, #b8cde6 0%, #e8f0fa 65%, #ffffff 100%) !important; color: #1e293b !important; }
-.panel { background: #f4f6f9 !important; border-right: 1px solid #b8c2ce !important; color: #1e293b !important; }
-.hud { background: rgba(241, 245, 249, 0.95) !important; border-bottom: 1px solid #b8c2ce !important; }
-.hud button, .panel button { background: #ffffff !important; color: #0f172a !important; border: 1px solid #94a3b8 !important; font-weight: 600 !important; }
-#btnGen, #btnRender, .tab.active { background: #1d4ed8 !important; color: #ffffff !important; border-color: #1e40af !important; }
-#btnFillSolid { background: #15803d !important; color: #ffffff !important; border-color: #166534 !important; }
-#btnOptWeight { background: #b45309 !important; color: #ffffff !important; border-color: #d97706 !important; }
-textarea.mono, input, select { background: #ffffff !important; color: #0f172a !important; border: 1px solid #94a3b8 !important; }
-#dfmBox, .valbox { background: #ffffff !important; border-left: 4px solid #1d4ed8 !important; color: #1e293b !important; }
-</style>
 </head>
 <body>
 <div id="loginScreen" style="display:none">
@@ -75,7 +63,6 @@ textarea.mono, input, select { background: #ffffff !important; color: #0f172a !i
         <option value="fdm">DFM: FDM 3D-print</option>
         <option value="laser">DFM: Laserskæring (2D)</option>
         <option value="cnc">DFM: CNC-fræsning</option>
-        <option value="dmls_brass">DMLS: Messing (Lasersintring)</option>
       </select>
       <input type="file" id="revFilesTop" accept=".stl,image/*" multiple style="display:none" title="Upload .STL og/eller op til 3 fotos">
       <select id="mode">
@@ -140,11 +127,24 @@ textarea.mono, input, select { background: #ffffff !important; color: #0f172a !i
       <button onclick="setView('top')">Top</button>
       <button onclick="setView('front')">Front</button>
       <button onclick="setView('right')">Højre</button>
-      <button onclick="connectSpaceMouse()">3D-mus (WebHID)</button><button id="caeBtn" onclick="runCAE()" style="background:#b91c1c">CAE: Spænding (FEA)</button><button id="reinfBtn" onclick="runReinforce()" style="background:#059669">Auto-forstærk (FoS &gt; 2.5)</button>
-      <button id="btnFillSolid" style="background:#0f766e;border-color:#14b8a6;">Fyld massiv (Solid)</button>
-      <button id="btnOptWeight" style="background:#b45309;border-color:#f59e0b;">Optimer for vægt (Messing)</button>
-      <label style="display:inline-flex;align-items:center;gap:4px;font-size:12px;color:#fcd34d;background:#1e293b;padding:4px 8px;border-radius:6px;border:1px solid #475569;">Min. rum: <input id="minRoomSlider" type="range" min="1" max="50" value="85" style="width:70px;accent-color:#f59e0b;" oninput="document.getElementById('minRoomVal').textContent=this.value+'%'"><span id="minRoomVal">85%</span></label>
-      <button id="btnSlice">Snit: Fra</button>
+      <button onclick="connectSpaceMouse()">3D-mus (WebHID)</button><button id="caeBtn" onclick="runCAE()" style="background:#b91c1c">CAE: Spaending (FEA)</button><button id="reinfBtn" onclick="runReinforce()" style="background:#059669">Auto-forstaerk (FoS &gt; 2.5)</button>
+      <button id="btnFillSolid" onclick="window.runFillSolid()">Fyld massiv (Solid)</button>
+      <button id="btnOptWeight" onclick="window.runOptWeight()">Optimer for v?gt (Messing)</button>
+      <label style="display:inline-flex;align-items:center;gap:4px;font-size:12px;color:#0f172a;background:#fff;padding:4px 8px;border-radius:4px;border:1px solid #94a3b8;">Min. rum: <input id="minRoomSlider" type="range" min="1" max="95" value="85" style="width:65px;accent-color:#b45309;" oninput="document.getElementById('minRoomVal').textContent=this.value+'%'"><span id="minRoomVal">85%</span></label>
+      <div style="position:relative;display:inline-block;" onmouseenter="document.getElementById('sliceMenu').style.display='block'" onmouseleave="document.getElementById('sliceMenu').style.display='none'">
+        <button id="btnSlice" onclick="window.runToggleSlice()">Snit: Fra</button>
+        <div id="sliceMenu" style="display:none;position:absolute;top:100%;left:0;z-index:999;background:#f8fafc;border:1px solid #94a3b8;border-radius:6px;padding:10px;min-width:210px;box-shadow:0 8px 20px rgba(15,23,42,0.18);color:#0f172a;font-size:12px;">
+          <div style="font-weight:700;margin-bottom:6px;color:#1d4ed8;">Tv?rsnit (X / Y / Z)</div>
+          <div style="display:flex;gap:4px;margin-bottom:8px;">
+            <button type="button" onclick="window.setSliceAxis('x')" id="axX" style="flex:1;padding:3px;">X-plan</button>
+            <button type="button" onclick="window.setSliceAxis('y')" id="axY" style="flex:1;padding:3px;background:#1d4ed8 !important;color:#fff !important;">Y-plan</button>
+            <button type="button" onclick="window.setSliceAxis('z')" id="axZ" style="flex:1;padding:3px;">Z-plan</button>
+          </div>
+          <label style="display:flex;justify-content:space-between;margin-bottom:4px;"><span>Snitdybde:</span><strong id="slicePctTxt">50%</strong></label>
+          <input id="slicePctSlider" type="range" min="0" max="100" value="50" style="width:100%;accent-color:#1d4ed8;" oninput="window.updateSlicePct(this.value)">
+          <div style="margin-top:6px;"><label style="cursor:pointer;"><input type="checkbox" id="sliceFlip" onchange="window.applySliceNow()"> Vend retning</label></div>
+        </div>
+      </div>
       <button onclick="hardReload()" style="background:#475569;border-color:#64748b">Ryd cache (Dev)</button>
     </div>
     <div id="viewer"></div>
@@ -195,8 +195,6 @@ const renderer = new THREE.WebGLRenderer({antialias:true});
 renderer.setSize(container.clientWidth, container.clientHeight);
   renderer.localClippingEnabled = true;
   window._cadThree = { THREE, scene, renderer };
-  window._cadThree = { THREE, scene, renderer };
-  
 container.appendChild(renderer.domElement);
 
 let useTrackball = true, controls = new TrackballControls(camera, renderer.domElement);
@@ -311,7 +309,7 @@ window.runGenerate = async () => {
     }
     const prompt = currentTab === 'caliper' ? `Ydre: ${document.getElementById('calOuter').value}, Hul: ${document.getElementById('calHole').value}. ${document.getElementById('promptCaliper').value}` : document.getElementById('promptConstraint').value;
     const r = await fetch('/api/generate', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({input_type:currentTab, dfm_method, mode, prompt, ascii_grid:document.getElementById('asciiGrid').value, scad_code:''})});
-    const raw = await r.text(); let d; try { d = JSON.parse(raw); } catch { throw new Error('Serverfejl (' + r.status + '): ' + raw.slice(0, 120)); } if (!r.ok) throw new Error(d.detail || 'Fejl'); showResult(d);
+    const d = await r.json(); if (!r.ok) throw new Error(d.detail || 'Fejl'); showResult(d);
   } catch (e) { box.textContent = e.message; }
 };
 
@@ -320,7 +318,7 @@ window.runRender = async () => {
   const box = document.getElementById('dfmBox'); box.textContent = 'Renderer OpenSCAD...';
   try {
     const r = await fetch('/api/render', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({scad_code:'', mode:document.getElementById('mode').value, dfm_method:document.getElementById('dfmMethod').value})});
-    const raw = await r.text(); let d; try { d = JSON.parse(raw); } catch { throw new Error('Serverfejl (' + r.status + '): ' + raw.slice(0, 120)); } if (!r.ok) throw new Error(d.detail || 'Fejl'); showResult(d);
+    const d = await r.json(); if (!r.ok) throw new Error(d.detail || 'Fejl'); showResult(d);
   } catch (e) { box.textContent = e.message; }
 };
 
@@ -332,7 +330,7 @@ window.runCAE = async () => {
   const box = document.getElementById('dfmBox');
   box.textContent = 'Koerer 3D FEA/CAE spaendingsanalyse...';
   const r = await fetch('/api/cae', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({job_id:lastJobId, load_kg:parseFloat(kg)||5, material:'PLA'})});
-  const raw = await r.text(); let d; try { d = JSON.parse(raw); } catch { throw new Error('Serverfejl (' + r.status + '): ' + raw.slice(0, 120)); }
+  const d = await r.json();
   if (!r.ok) { box.textContent = d.detail || 'CAE fejl'; return; }
   const geo = mesh.geometry;
   const cols = new Float32Array(d.heatmap.length * 3);
@@ -385,129 +383,41 @@ window.runReinforce = async () => {
       if (mesh) scene.remove(mesh);
       mesh = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({color: 0x10b981, roughness: 0.35}));
       scene.add(mesh);
-      box.innerHTML = '<strong>AI Auto-forstærkning gennemfoert!</strong><br>' + (data.dfm_report || '') + '<br>Klik nu <b>CAE: Spænding (FEA)</b> for at se det nye stress-heatmap.';
+      box.innerHTML = '<strong>AI Auto-forstaerkning gennemfoert!</strong><br>' + (data.dfm_report || '') + '<br>Klik nu <b>CAE: Spaending (FEA)</b> for at se det nye stress-heatmap.';
     });
   } catch (err) {
-    box.textContent = 'Netvaerksfejl ved Auto-forstærk: ' + err.message;
+    box.textContent = 'Netvaerksfejl ved Auto-forstaerk: ' + err.message;
   }
 };
 
 window.hardReload=async()=>{if('caches'in window){const k=await caches.keys();await Promise.all(k.map(x=>caches.delete(x)));}const u=new URL(location.href);u.searchParams.set('nocache',Date.now());location.replace(u.toString());};
 (function animate(){ requestAnimationFrame(animate); controls.update(); renderer.render(scene, camera); })();
 </script>
-
-<script>
-(() => {
-  const btnOpt = document.getElementById('btnOptWeight');
-  const btnSlice = document.getElementById('btnSlice');
-  let sliceOn = false;
-
-  if (btnOpt) {
-    btnOpt.addEventListener('click', async () => {
-      const stlLink = document.querySelector('.dlbar a[href$=".stl"]');
-      const m = stlLink ? stlLink.getAttribute('href').match(/([a-f0-9]{10})\.stl/) : null;
-      const jobId = (typeof currentJobId !== 'undefined' && currentJobId) ? currentJobId : (m ? m[1] : null);
-      if (!jobId) return alert('Generer eller upload en 3D-model foerst.');
-
-      const oldText = btnOpt.textContent;
-      btnOpt.textContent = 'Beregner gitter...';
-      btnOpt.disabled = true;
-      try {
-        const res = await fetch('/api/optimize-weight', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            job_id: jobId,
-            scad_code: document.querySelector('textarea.mono')?.value || '',
-            cell_size: 8.0,
-            wall_mm: 0.8,
-            shell_mm: 1.5,
-          min_room_pct: parseFloat(document.getElementById('minRoomSlider')?.value || '10'),
-            dfm_method: 'dmls_brass'
-          })
-        });
-        const data = await res.json();
-        if (!res.ok) throw new Error(data.detail || 'Fejl ved vaegtoptimering');
-        if (typeof applyResult === 'function') applyResult(data);
-        else if (typeof handleResult === 'function') handleResult(data);
-        else if (typeof showResult === 'function') showResult(data);
-        else if (typeof updateUI === 'function') updateUI(data);
-        else {
-          if (stlLink) stlLink.href = data.model_url;
-          const scadLink = document.querySelector('.dlbar a[href$=".scad"]');
-          if (scadLink) scadLink.href = data.scad_url;
-          const ta = document.querySelector('textarea.mono');
-          if (ta && data.scad_code) ta.value = data.scad_code;
-          const dfmBox = document.getElementById('dfmBox');
-          if (dfmBox && data.dfm_notes) dfmBox.innerHTML = data.dfm_notes.join('<br>');
-          if (typeof loadModel === 'function') loadModel(data.model_url, data.ext);
-          else if (typeof loadSTL === 'function') loadSTL(data.model_url);
-        }
-      } catch (err) {
-        alert(err.message);
-      } finally {
-        btnOpt.textContent = oldText;
-        btnOpt.disabled = false;
-      }
-    });
-  }
-
-  if (btnSlice) {
-    btnSlice.addEventListener('click', () => {
-      sliceOn = !sliceOn;
-      btnSlice.textContent = sliceOn ? 'Snit: Til (50%)' : 'Snit: Fra';
-      if (typeof renderer !== 'undefined') renderer.localClippingEnabled = sliceOn;
-      if (typeof scene !== 'undefined' && typeof THREE !== 'undefined') {
-        const box = new THREE.Box3();
-        scene.traverse(o => { if (o.isMesh && o.geometry) box.expandByObject(o); });
-        const midY = (box.min.y + box.max.y) * 0.5;
-        const plane = new THREE.Plane(new THREE.Vector3(0, -1, 0), midY);
-        scene.traverse(o => {
-          if (o.isMesh && o.material) {
-            o.material.clippingPlanes = sliceOn ? [plane] : [];
-            o.material.side = THREE.DoubleSide;
-            o.material.needsUpdate = true;
-          }
-        });
-      }
-    });
-  }
-})();
-</script>
-
-
 <script type="module">
 import * as THREE from 'three';
 import { STLLoader } from 'three/addons/loaders/STLLoader.js';
 
-let sliceOn = false, capMesh = null;
+let sliceOn = false, sliceAxis = 'y', slicePct = 50, capMesh = null;
 
 function setupLights(scene, renderer) {
   if (!scene || scene.userData.pbrOk) return;
   scene.userData.pbrOk = true;
-  if (renderer) {
-    renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.25;
-  }
-  const hemi = new THREE.HemisphereLight(0xffffff, 0x334155, 1.3);
-  const key = new THREE.DirectionalLight(0xfff7ed, 2.2); key.position.set(90, 150, 110);
-  const fill = new THREE.DirectionalLight(0xdbeafe, 1.2); fill.position.set(-110, 70, -80);
-  const rim = new THREE.DirectionalLight(0xfde68a, 1.4); rim.position.set(0, -90, 70);
-  scene.add(hemi, key, fill, rim);
+  if (renderer) { renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.25; }
+  const l1 = new THREE.DirectionalLight(0xfff7ed, 2.2); l1.position.set(90, 150, 110);
+  const l2 = new THREE.DirectionalLight(0xdbeafe, 1.2); l2.position.set(-110, 70, -80);
+  const l3 = new THREE.DirectionalLight(0xfde68a, 1.3); l3.position.set(0, -90, 70);
+  scene.add(l1, l2, l3);
 }
 
 function showStl(url, isBrass) {
   const ctx = window._cadThree;
-  if (!ctx?.scene) return alert('3D-viewer ikke klar endnu.');
+  if (!ctx?.scene) return;
   setupLights(ctx.scene, ctx.renderer);
-
   new STLLoader().load(url + '?t=' + Date.now(), (geom) => {
     geom.rotateX(-Math.PI / 2);
     geom.computeBoundingBox();
     const bb = geom.boundingBox;
-    const cx = (bb.min.x + bb.max.x) * 0.5;
-    const cz = (bb.min.z + bb.max.z) * 0.5;
-    geom.translate(-cx, -bb.min.y, -cz);
+    geom.translate(-(bb.min.x + bb.max.x) * 0.5, -bb.min.y, -(bb.min.z + bb.max.z) * 0.5);
     geom.computeVertexNormals();
 
     const rm = [];
@@ -519,17 +429,37 @@ function showStl(url, isBrass) {
     const mat = new THREE.MeshPhysicalMaterial({
       color: hasVCol ? 0xffffff : (isBrass ? 0xd9a74a : 0x38bdf8),
       vertexColors: hasVCol,
-      metalness: isBrass ? 0.78 : 0.25,
-      roughness: isBrass ? 0.24 : 0.35,
+      metalness: isBrass ? 0.80 : 0.25,
+      roughness: isBrass ? 0.23 : 0.35,
       clearcoat: isBrass ? 0.35 : 0.1,
-      clearcoatRoughness: 0.2,
       side: THREE.DoubleSide
     });
-    const mesh = new THREE.Mesh(geom, mat);
-    ctx.scene.add(mesh);
+    ctx.scene.add(new THREE.Mesh(geom, mat));
     if (sliceOn) window.applySliceNow();
   });
 }
+
+window.setSliceAxis = (ax) => {
+  sliceAxis = ax;
+  ['x','y','z'].forEach(k => {
+    const b = document.getElementById('ax' + k.toUpperCase());
+    if (b) {
+      b.style.setProperty('background', k === ax ? '#1d4ed8' : '#ffffff', 'important');
+      b.style.setProperty('color', k === ax ? '#ffffff' : '#0f172a', 'important');
+    }
+  });
+  sliceOn = true;
+  document.getElementById('btnSlice').textContent = 'Snit: Til (' + ax.toUpperCase() + ' ' + slicePct + '%)';
+  window.applySliceNow();
+};
+
+window.updateSlicePct = (val) => {
+  slicePct = parseFloat(val);
+  document.getElementById('slicePctTxt').textContent = slicePct + '%';
+  sliceOn = true;
+  document.getElementById('btnSlice').textContent = 'Snit: Til (' + sliceAxis.toUpperCase() + ' ' + slicePct + '%)';
+  window.applySliceNow();
+};
 
 window.applySliceNow = () => {
   const ctx = window._cadThree;
@@ -538,15 +468,22 @@ window.applySliceNow = () => {
   if (capMesh) { ctx.scene.remove(capMesh); capMesh = null; }
 
   const box = new THREE.Box3();
-  ctx.scene.traverse(o => {
-    if (o.isMesh && o.geometry && o !== capMesh) box.expandByObject(o);
-  });
+  ctx.scene.traverse(o => { if (o.isMesh && o.geometry && o !== capMesh) box.expandByObject(o); });
   if (box.isEmpty()) return;
 
-  const center = new THREE.Vector3();
-  box.getCenter(center);
-  const normal = new THREE.Vector3(-0.7, -0.7, 0).normalize();
-  const plane = new THREE.Plane().setFromNormalAndCoplanarPoint(normal, center);
+  const flip = document.getElementById('sliceFlip')?.checked ? -1 : 1;
+  const t = slicePct / 100.0;
+  const pt = new THREE.Vector3(
+    THREE.MathUtils.lerp(box.min.x, box.max.x, t),
+    THREE.MathUtils.lerp(box.min.y, box.max.y, t),
+    THREE.MathUtils.lerp(box.min.z, box.max.z, t)
+  );
+  const normal = new THREE.Vector3(
+    sliceAxis === 'x' ? -flip : 0,
+    sliceAxis === 'y' ? -flip : 0,
+    sliceAxis === 'z' ? -flip : 0
+  );
+  const plane = new THREE.Plane().setFromNormalAndCoplanarPoint(normal, pt);
 
   ctx.scene.traverse(o => {
     if (o.isMesh && o.material && o !== capMesh) {
@@ -560,29 +497,28 @@ window.applySliceNow = () => {
   });
 
   if (sliceOn) {
-    const sz = new THREE.Vector3();
-    box.getSize(sz);
+    const sz = new THREE.Vector3(); box.getSize(sz);
     const ms = Math.max(sz.x, sz.y, sz.z) * 1.15;
     capMesh = new THREE.Mesh(
       new THREE.PlaneGeometry(ms, ms),
-      new THREE.MeshBasicMaterial({ color: 0x1d4ed8, transparent: true, opacity: 0.16, side: THREE.DoubleSide, depthWrite: false })
+      new THREE.MeshBasicMaterial({ color: 0x1d4ed8, transparent: true, opacity: 0.14, side: THREE.DoubleSide, depthWrite: false })
     );
-    capMesh.position.copy(center);
-    capMesh.lookAt(center.clone().add(normal));
+    capMesh.position.copy(pt);
+    capMesh.lookAt(pt.clone().add(normal));
     ctx.scene.add(capMesh);
   }
 };
 
 window.runToggleSlice = () => {
   sliceOn = !sliceOn;
-  const b = document.getElementById('btnSlice');
-  if (b) b.textContent = sliceOn ? 'Snit: Til (Gitter)' : 'Snit: Fra';
+  document.getElementById('btnSlice').textContent = sliceOn ? 'Snit: Til (' + sliceAxis.toUpperCase() + ' ' + slicePct + '%)' : 'Snit: Fra';
   window.applySliceNow();
 };
 
 function getJid() {
   const a = document.querySelector('.dlbar a[href$=".stl"]');
-  return a?.getAttribute('href').match(/([a-f0-9]{10})\.stl/)?.[1] || null;
+  const m = a ? a.getAttribute('href').match(/([a-f0-9]{10})\.stl/) : null;
+  return m ? m[1] : null;
 }
 
 function updateMeta(d, isBrass) {
@@ -600,8 +536,8 @@ window.runFillSolid = async () => {
   b.textContent = 'Fylder...'; b.disabled = true;
   try {
     const r = await fetch('/api/fill-solid', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ job_id: jid }) });
-    const raw = await r.text(); let d; try { d = JSON.parse(raw); } catch { throw new Error('Serverfejl (' + r.status + '): ' + raw.slice(0, 120)); }
-    if (!r.ok) throw new Error(d.detail || 'Fejl ved udfyldning');
+    const raw = await r.text(); let d; try { d = JSON.parse(raw); } catch { throw new Error('Serverfejl ' + r.status); }
+    if (!r.ok) throw new Error(d.detail || 'Fejl');
     updateMeta(d, false);
   } catch (e) { alert(e.message); } finally { b.textContent = t0; b.disabled = false; }
 };
@@ -612,15 +548,25 @@ window.runOptWeight = async () => {
   const b = document.getElementById('btnOptWeight'), t0 = b.textContent;
   b.textContent = 'Beregner gitter...'; b.disabled = true;
   try {
-    const r = await fetch('/api/optimize-weight', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({
-      job_id: jid, scad_code: document.querySelector('textarea.mono')?.value || '', cell_size: 8.0, wall_mm: 0.8, shell_mm: 1.5,
-      min_room_pct: parseFloat(document.getElementById('minRoomSlider')?.value || '10'), dfm_method: 'dmls_brass'
-    }) });
-    const raw = await r.text(); let d; try { d = JSON.parse(raw); } catch { throw new Error('Serverfejl (' + r.status + '): ' + raw.slice(0, 120)); }
-    if (!r.ok) throw new Error(d.detail || 'Fejl ved v?gtoptimering');
+    const r = await fetch('/api/optimize-weight', {
+      method:'POST',
+      headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({
+        job_id: jid,
+        scad_code: document.querySelector('textarea.mono')?.value || '',
+        cell_size: 8.0,
+        wall_mm: 0.8,
+        shell_mm: 1.5,
+        min_room_pct: parseFloat(document.getElementById('minRoomSlider')?.value || '85'),
+        dfm_method: 'dmls_brass'
+      })
+    });
+    const raw = await r.text(); let d; try { d = JSON.parse(raw); } catch { throw new Error('Serverfejl ' + r.status); }
+    if (!r.ok) throw new Error(d.detail || 'Fejl');
     updateMeta(d, true);
   } catch (e) { alert(e.message); } finally { b.textContent = t0; b.disabled = false; }
 };
+
 </script>
 </body>
 </html>

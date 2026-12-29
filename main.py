@@ -427,7 +427,7 @@ def optimize_weight(req: WeightOptReq, request: Request):
     if float(np.min(span)) < 4.5 or info_before["min_wall_mm"] < 4.0:
         raise HTTPException(status_code=400, detail=f"Emnet er for tyndt ({info_before['min_wall_mm']} mm) til 1,5 mm skal + gitter.")
 
-    res_n = 88
+    res_n = 42
     step = float(np.max(span)) / res_n
     pad = step * 2.0
     xs = np.arange(bmin[0] - pad, bmax[0] + pad, step, dtype=np.float32)
@@ -553,19 +553,41 @@ def optimize_weight(req: WeightOptReq, request: Request):
     if not face_list:
         raise HTTPException(status_code=400, detail="Kunne ikke generere gittergeometri")
 
+    fl_col = []
+    lat_only = filtered_core & solid
+    for dx_i, dy_i, dz_i, quad in dirs:
+        nbr = np.zeros_like(solid)
+        nbr_in = np.zeros_like(inside)
+        sx0, sx1 = max(0, -dx_i), nx - max(0, dx_i)
+        sy0, sy1 = max(0, -dy_i), ny - max(0, dy_i)
+        sz0, sz1 = max(0, -dz_i), nz - max(0, dz_i)
+        nbr[sx0:sx1, sy0:sy1, sz0:sz1] = solid[sx0+dx_i:sx1+dx_i, sy0+dy_i:sy1+dy_i, sz0+dz_i:sz1+dz_i]
+        nbr_in[sx0:sx1, sy0:sy1, sz0:sz1] = inside[sx0+dx_i:sx1+dx_i, sy0+dy_i:sy1+dy_i, sz0+dz_i:sz1+dz_i]
+        exp_idx = np.argwhere(solid & (~nbr))
+        if exp_idx.size == 0: continue
+        ii, jj, kk = exp_idx[:, 0], exp_idx[:, 1], exp_idx[:, 2]
+        is_lat = lat_only[ii, jj, kk]
+        is_ext = (~is_lat) & (~nbr_in[ii, jj, kk])
+        c_brass = np.uint16(0x8000 | (27 << 10) | (21 << 5) | 9)
+        c_cav   = np.uint16(0x8000 | (3 << 10) | (9 << 5) | 27)
+        c_lat   = np.uint16(0x8000 | (3 << 10) | (26 << 5) | 15)
+        cols = np.where(is_lat, c_lat, np.where(is_ext, c_brass, c_cav)).astype("<u2")
+        fl_col.extend([cols, cols])
     all_tris = np.concatenate(face_list, axis=0).astype(np.float32)
+    all_cols = np.concatenate(fl_col, axis=0)
     job_id = uuid.uuid4().hex[:10]
     out_stl = FILES_DIR / f"{job_id}.stl"
     scad_file = FILES_DIR / f"{job_id}.scad"
 
     n_t = len(all_tris)
-    header = b"DMLS Brass Gyroid Lattice".ljust(80, b"\x00")
+    header = b"COLOR=\xff\xff\xff\xff DMLS Brass Gyroid".ljust(80, b"\x00")
     buf = bytearray(header + struct.pack("<I", n_t))
     rec = np.zeros((n_t, 50), dtype=np.uint8)
     v_cross = np.cross(all_tris[:, 1] - all_tris[:, 0], all_tris[:, 2] - all_tris[:, 0])
     v_norm = v_cross / np.maximum(np.linalg.norm(v_cross, axis=1, keepdims=True), 1e-9)
     rec[:, 0:12] = np.frombuffer(v_norm.astype(np.float32).tobytes(), dtype=np.uint8).reshape(n_t, 12)
     rec[:, 12:48] = np.frombuffer(all_tris.tobytes(), dtype=np.uint8).reshape(n_t, 36)
+    rec[:, 48:50] = np.frombuffer(all_cols.tobytes(), dtype=np.uint8).reshape(n_t, 2)
     buf.extend(rec.tobytes())
     out_stl.write_bytes(bytes(buf))
 

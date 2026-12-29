@@ -16,7 +16,7 @@ button.sec { background: #334155; }
 .panel.active { display: flex; }
 #sketchCanvas { border: 1px solid #475569; border-radius: 8px; background: #fff; width: 100%; aspect-ratio: 1024/1659; max-height: 260px; object-fit: contain; }
 textarea.mono { font-family: monospace; font-size: .8rem; min-height: 140px; color: #38bdf8; }
-#sliders { display: flex; flex-direction: column; gap: 6px; background: #1e293b; padding: 10px; border-radius: 8px; border: 1px solid #334155; }
+#sliders { display: flex; flex-direction: column; gap: 6px; background: #ffffff; padding: 10px; border-radius: 8px; border: 1px solid #334155; }
 .srow { display: grid; grid-template-columns: 135px 1fr 52px; gap: 6px; align-items: center; font-size: .78rem; }
 #dfmBox { background: #0f172a; border-left: 3px solid #10b981; padding: 9px 11px; border-radius: 6px; font-size: .82rem; color: #a7f3d0; line-height: 1.45; }
 main { position: relative; background: #020617; display: flex; align-items: center; justify-content: center; }
@@ -30,7 +30,7 @@ main { position: relative; background: #020617; display: flex; align-items: cent
 /* SOLIDWORKS_GUI_THEME */
 :root { --sw-bg: #eef1f5; --sw-panel: #f6f8fa; --sw-border: #bcc6d4; --sw-blue: #1d4ed8; --sw-green: #15803d; --sw-text: #1e293b; }
 body { background: linear-gradient(180deg, #b4cbe4 0%, #e6eef8 65%, #ffffff 100%) !important; color: var(--sw-text) !important; font-family: 'Segoe UI', Tahoma, sans-serif !important; }
-.panel { background: var(--sw-panel) !important; border-right: 1px solid var(--sw-border) !important; color: var(--sw-text) !important; box-shadow: 2px 0 12px rgba(15, 23, 42, 0.08) !important; }
+aside, .panel { background: var(--sw-panel) !important; border-right: 1px solid var(--sw-border) !important; color: var(--sw-text) !important; box-shadow: 2px 0 12px rgba(15, 23, 42, 0.08) !important; }
 .hud { background: rgba(238, 241, 245, 0.94) !important; border-bottom: 1px solid var(--sw-border) !important; backdrop-filter: blur(6px); }
 .hud button, .panel button { background: #ffffff !important; color: #1e293b !important; border: 1px solid #94a3b8 !important; border-radius: 4px !important; font-weight: 600 !important; }
 .hud button:hover, .panel button:hover { background: #e0ecff !important; border-color: var(--sw-blue) !important; color: var(--sw-blue) !important; }
