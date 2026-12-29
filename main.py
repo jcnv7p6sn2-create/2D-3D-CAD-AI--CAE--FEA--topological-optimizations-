@@ -871,6 +871,7 @@ def _merge_stl_islands_deterministic(src_stl: Path, overlap_mm: float = 1.5) -> 
 
 class MergeFloatingReq(BaseModel):
     scad_code: str
+    overlap_mode: str = "golden"
     mode: str = "3d"
     dfm_method: str = "fdm"
 
@@ -886,7 +887,8 @@ async def merge_floating_parts(req: MergeFloatingReq, request: Request):
         src_stl = FILES_DIR / m_imp.group(1)
         if not src_stl.exists():
             raise HTTPException(status_code=404, detail="STL-fil ikke fundet")
-        res_m = _merge_stl_islands_deterministic(src_stl, overlap_mm=1.5)
+        ov_mm = 0.0 if req.overlap_mode == "touch" else 1.618
+        res_m = _merge_stl_islands_deterministic(src_stl, overlap_mm=ov_mm)
         all_t = res_m["tris"]
         jid = uuid.uuid4().hex[:10]
         out_stl = FILES_DIR / f"{jid}.stl"
@@ -900,13 +902,13 @@ async def merge_floating_parts(req: MergeFloatingReq, request: Request):
         new_scad = f'// Deterministisk samlet STL ({res_m["islands"]} dele -> 1 samlet emne med 1,5 mm overlap)\nscale_x = 1.00; // [0.50:0.01:2.00]\nscale_y = 1.00; // [0.50:0.01:2.00]\nscale_z = 1.00; // [0.50:0.01:2.00]\nscale([scale_x, scale_y, scale_z]) import("{jid}.stl", convexity=10);\n'
         (FILES_DIR / f"{jid}.scad").write_text(new_scad, encoding="utf-8")
         info = analyze_stl(str(out_stl), load_kg=5.0, material="PLA", dfm_method=req.dfm_method)
-        msg = f"Deterministisk STL-samling: {res_m['islands']} adskilte dele trukket sammen med 1,5 mm overlap!" if res_m["merged"] else "Deterministisk tjek: Emnet best?r allerede af 1 sammenh?ngende del (0 sv?vende ?er)."
+        msg = f"Deterministisk STL-samling: {res_m['islands']} adskilte dele trukket sammen med {ov_mm:.3f} mm overlap ({req.overlap_mode})!" if res_m["merged"] else "Deterministisk tjek: Emnet best?r allerede af 1 sammenh?ngende del (0 sv?vende ?er)."
         return {"job_id": jid, "ext": "stl", "scad_code": new_scad, "scad_url": f"/files/{jid}.scad", "model_url": f"/files/{jid}.stl", "params": extract_params(new_scad), "dfm_notes": [msg], "validation": {"findings": info["findings"], "geometry_hash": info["geometry_hash"], "is_watertight": info["is_watertight"], "min_wall_mm": info["min_wall_mm"]}}
     if not GROQ_API_KEY:
         raise HTTPException(status_code=500, detail="GROQ_API_KEY mangler")
     prompt = (
         "Analyser denne OpenSCAD-kode og find eventuelle svaevende eller adskilte dele. "
-        "Juster translate()-koordinaterne saa ALLE dele haenger fysisk sammen som eet samlet union()-legeme med mindst 1.5 mm overlap i Z-, X- og Y-aksen (0 svaevende dele). "
+        "Juster translate()-koordinaterne saa ALLE dele haenger fysisk sammen i eet samlet union()-legeme (0 svaevende dele). Brug {"praecis kant-til-kant beroering (0.0 mm overlap)" if req.overlap_mode == "touch" else "Det Gyldne Snit (phi = 1.618): lad delene overlappe med 1.618 mm eller 16.18% af emnets mindste tv?rm?l"}. "
         "Behold alle parametriske Customizer-variabler oeverst og brug KUN gyldig OpenSCAD 2021-syntaks og engelske variabelnavne. Returner KUN OpenSCAD-koden.\n\n"
         + req.scad_code
     )
@@ -1009,3 +1011,16 @@ async def enhanced_cad_autopilot(req: EnhancedCadReq, request: Request):
     else:
         res["dfm_notes"].insert(0, "Enhanced CAD AI: Model forfinet med 0 Level-A fejl!")
     return res
+
+@app.post("/api/clear-cache")
+def api_clear_cache(request: Request):
+    check_auth(request)
+    removed = 0
+    for p in FILES_DIR.iterdir():
+        try:
+            if p.is_file():
+                p.unlink()
+                removed += 1
+        except Exception:
+            pass
+    return {"ok": True, "removed_files": removed}

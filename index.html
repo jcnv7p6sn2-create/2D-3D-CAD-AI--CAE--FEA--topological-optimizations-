@@ -180,13 +180,17 @@ textarea.mono, input, select { background: #ffffff !important; color: #0f172a !i
         <button id="btnPlcSubAi" type="button" onclick="window.runPlcSubAi()" style="padding:5px 8px;font-size:11px;background:#2563eb !important;color:#fff !important;border:none !important;">Kør Sub-AI Kæde</button>
       </div>
     </div>
-    <button id="btnMergeFloating" onclick="window.runMergeFloating()" style="background:#0f766e !important;color:#fff !important;border-color:#115e59 !important;margin-top:4px;">Saml svævende dele (Min. 1 mm overlap)</button>
+    <div style="display:grid;grid-template-columns:1fr 1.35fr;gap:4px;">
+      <button id="btnMergeTouch" type="button" onclick="window.runMergeFloating('touch')" style="background:#0f766e !important;color:#fff !important;border:none !important;padding:8px 6px;font-size:12px;">Saml</button>
+      <button id="btnMergeGolden" type="button" onclick="window.runMergeFloating('golden')" style="background:#b45309 !important;color:#fff !important;border:none !important;padding:8px 6px;font-size:12px;">Gyldent Snit Overlap (&phi;)</button>
+    </div>
     <button id="btnEnhancedCad" onclick="window.runEnhancedCad()" style="background:linear-gradient(90deg,#1d4ed8,#7c3aed) !important;color:#fff !important;border:none !important;margin-top:4px;font-weight:700 !important;">Enhanced CAD AI (Autopilot)</button>
     <button id="btnUltraDetail" onclick="window.runUltraDetail()" style="background:#6d28d9 !important;color:#fff !important;border-color:#5b21b6 !important;margin-top:4px;">Ultra detaljegrad & finish (AI)</button>
   
-    <div style="display:grid;grid-template-columns:1fr 1fr;gap:4px;margin-top:4px;">
-      <button id="btnStartNew" type="button" onclick="window.startNewSession()" style="background:#dc2626 !important;color:#fff !important;border:none !important;padding:6px 8px;font-size:11px;">Start på ny</button>
-      <button style="padding:6px 8px;font-size:11px;" onclick="hardReload()" style="background:#475569;border-color:#64748b">Ryd cache (Dev)</button>
+    <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:4px;margin-top:4px;">
+      <button id="btnUndo" type="button" onclick="window.undoLastStep()" style="background:#334155 !important;color:#fff !important;border:none !important;padding:6px 6px;font-size:11px;" disabled>Fortryd (0)</button>
+      <button id="btnStartNew" type="button" onclick="window.startNewSession()" style="background:#dc2626 !important;color:#fff !important;border:none !important;padding:6px 6px;font-size:11px;">Start på ny</button>
+      <button id="btnClearCache" type="button" onclick="window.clearCacheSoft()" style="padding:6px 6px;font-size:11px;">Ryd cache</button>
     </div>
   
     
