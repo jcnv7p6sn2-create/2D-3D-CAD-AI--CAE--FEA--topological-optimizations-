@@ -156,7 +156,12 @@ textarea.mono, input, select { background: #ffffff !important; color: #0f172a !i
     <div id="findingsBox"></div>
     <div id="revActions" class="row" style="display:none"><button class="sec" style="font-size:.75rem;padding:6px" onclick="document.getElementById('sliders').style.display='flex'">1. Vis skydere</button><button class="sec" style="font-size:.75rem;padding:6px" onclick="runCAE()">2. Level A &amp; FEA</button><button class="sec" style="font-size:.75rem;padding:6px" onclick="runReinforce()">3. DFM-forstærk</button></div>
     <div id="sliders" style="display:none"></div>
-    <textarea id="scadCode" class="mono" placeholder="// OpenSCAD-kode vises her..."></textarea>
+    <textarea id="asciiGrid" class="mono" rows="6" placeholder="Pixelart/ASCII (op til 256x256): # = solid, ^ = ekstra højde, . = tom">##########
+#........#
+#..^^^^..#
+#..^^^^..#
+#........#
+##########</textarea>
   
     <div class="plc-box" id="plcLadder">
       <div class="plc-title"><span>LADDER DEBUG CONSOLE &bull; LEVEL-D PLC</span><span id="plcStateTxt" style="color:#4ade80;">RUN [OK]</span></div>
@@ -182,12 +187,7 @@ textarea.mono, input, select { background: #ffffff !important; color: #0f172a !i
     </div>
     <div style="margin-top:4px;">
       <div style="font-size:11px;font-weight:700;color:#475569;margin-bottom:3px;">OpenSCAD Kode (Parametrisk)</div>
-      <textarea id="asciiGrid" class="mono" rows="6" placeholder="Pixelart/ASCII (op til 256x256): # = solid, ^ = ekstra højde, . = tom">##########
-#........#
-#..^^^^..#
-#..^^^^..#
-#........#
-##########</textarea>
+      <textarea id="scadCode" class="mono" placeholder="// OpenSCAD-kode vises her..."></textarea>
     </div>
   </aside>
   <main>
