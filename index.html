@@ -56,6 +56,14 @@ aside, .panel { background: #f4f6f9 !important; border-right: 1px solid #b8c2ce 
 textarea.mono, input, select { background: #ffffff !important; color: #0f172a !important; border: 1px solid #94a3b8 !important; }
 #dfmBox, .valbox { background: #ffffff !important; border-left: 4px solid #1d4ed8 !important; color: #1e293b !important; }
 </style>
+<style>
+.plc-box { background:#0f172a; color:#e2e8f0; border:1px solid #334155; border-radius:6px; padding:8px 10px; font-family:Consolas,monospace; font-size:11px; line-height:1.55; margin-bottom:4px; }
+.plc-title { display:flex; justify-content:space-between; font-weight:700; color:#38bdf8; border-bottom:1px solid #1e293b; padding-bottom:4px; margin-bottom:5px; }
+.rung { white-space:nowrap; overflow-x:auto; color:#64748b; }
+.rung.energized { color:#4ade80; text-shadow:0 0 6px rgba(74,222,128,0.35); }
+.coil-on { color:#facc15; font-weight:700; }
+.plc-subai { margin-top:6px; display:none; background:#1e293b; border:1px solid #3b82f6; border-radius:4px; padding:6px; }
+</style>
 </head>
 <body>
 <div id="loginScreen" style="display:none">
@@ -132,6 +140,17 @@ textarea.mono, input, select { background: #ffffff !important; color: #0f172a !i
     <div id="sliders" style="display:none"></div>
     <textarea id="scadCode" class="mono" placeholder="// OpenSCAD-kode vises her..."></textarea>
   
+    <div class="plc-box" id="plcLadder">
+      <div class="plc-title"><span>PLC LADDER &bull; LEVEL-D WATCHDOG</span><span id="plcStateTxt" style="color:#4ade80;">RUN [OK]</span></div>
+      <div class="rung energized" id="rung1">L1 ??[ API_OK ]??[ SCAD_OK ]??[/ FAULT ]????( SYS_READY )?? L2</div>
+      <div class="rung" id="rung2">L1 ??[ MODEL_OK ]??[ LVL_A_CHK ]??????????( MESH_UNLOCK )?? L2</div>
+      <div class="rung" id="rung3">L1 ??[ STEP_A ]??[ STEP_B ]???????????????( SUB_AI_TRIG )?? L2</div>
+      <div class="rung energized" id="rung4">L1 ??[/ HANG_35S ]??[ AUTO_HEAL ]?????????( FAIL_SAFE )?? L2</div>
+      <div class="plc-subai" id="plcSubAiBox">
+        <div id="plcSubAiDesc" style="color:#93c5fd;margin-bottom:4px;">Kombi-trigger aktiv!</div>
+        <button id="btnPlcSubAi" type="button" onclick="window.runPlcSubAi()" style="padding:5px 8px;font-size:11px;background:#2563eb !important;color:#fff !important;border:none !important;">K?r Sub-AI K?de</button>
+      </div>
+    </div>
     <button id="btnMergeFloating" onclick="window.runMergeFloating()" style="background:#0f766e !important;color:#fff !important;border-color:#115e59 !important;margin-top:4px;">Saml svævende dele (Min. 1 mm overlap)</button>
     <button id="btnUltraDetail" onclick="window.runUltraDetail()" style="background:#6d28d9 !important;color:#fff !important;border-color:#5b21b6 !important;margin-top:4px;">Ultra detaljegrad & finish (AI)</button>
   </aside>
@@ -565,7 +584,15 @@ window.runLevelCReport = async () => {
       const imgHtml = imgData ? '<div style="text-align:center;margin:16px 0;"><img src="' + imgData + '" style="max-width:100%;max-height:205px;border:1px solid #cbd5e1;border-radius:6px;"></div>' : '';
       win.document.write(
         '<!doctype html><html><head><meta charset="utf-8"><title>Level-C Sign-Off ' + jid + '</title>' +
-        '<style>body{font-family:Segoe UI,Arial,sans-serif;color:#0f172a;margin:16px 24px;line-height:1.35;}h1{color:#1d4ed8;border-bottom:2px solid #1d4ed8;padding-bottom:6px;margin-bottom:4px;}table{width:100%;border-collapse:collapse;margin:14px 0;}th,td{border:1px solid #cbd5e1;padding:6px 9px;text-align:left;font-size:12px;}th{background:#f1f5f9;width:36%;}.badge{display:inline-block;padding:4px 10px;background:#dcfce7;color:#166534;font-weight:700;border-radius:4px;font-size:12px;}@page{size:A4;margin:10mm;}@media print{.noprint{display:none;}}</style></head><body>' +
+        '<style>body{font-family:Segoe UI,Arial,sans-serif;color:#0f172a;margin:16px 24px;line-height:1.35;}h1{color:#1d4ed8;border-bottom:2px solid #1d4ed8;padding-bottom:6px;margin-bottom:4px;}table{width:100%;border-collapse:collapse;margin:14px 0;}th,td{border:1px solid #cbd5e1;padding:6px 9px;text-align:left;font-size:12px;}th{background:#f1f5f9;width:36%;}.badge{display:inline-block;padding:4px 10px;background:#dcfce7;color:#166534;font-weight:700;border-radius:4px;font-size:12px;}@page{size:A4;margin:10mm;}@media print{.noprint{display:none;}}</style><style>
+.plc-box { background:#0f172a; color:#e2e8f0; border:1px solid #334155; border-radius:6px; padding:8px 10px; font-family:Consolas,monospace; font-size:11px; line-height:1.55; margin-bottom:4px; }
+.plc-title { display:flex; justify-content:space-between; font-weight:700; color:#38bdf8; border-bottom:1px solid #1e293b; padding-bottom:4px; margin-bottom:5px; }
+.rung { white-space:nowrap; overflow-x:auto; color:#64748b; }
+.rung.energized { color:#4ade80; text-shadow:0 0 6px rgba(74,222,128,0.35); }
+.coil-on { color:#facc15; font-weight:700; }
+.plc-subai { margin-top:6px; display:none; background:#1e293b; border:1px solid #3b82f6; border-radius:4px; padding:6px; }
+</style>
+</head><body>' +
         '<div style="display:flex;justify-content:space-between;align-items:center;"><div><h1>3D-DFM CAD/CAE Produktionsrapport</h1><div style="color:#475569;font-size:13px;">Level-C Engineering Sign-Off & Quality Certificate</div></div><div class="badge">GODKENDT / LEVEL-C</div></div>' +
         imgHtml +
         '<table>' +
@@ -641,7 +668,7 @@ window.runFillSolid = async () => {
     const r = await fetch('/api/fill-solid', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ job_id: jid, resolution: parseInt(document.getElementById('meshResSlider')?.value || '56') }) });
     const raw = await r.text(); let d; try { d = JSON.parse(raw); } catch { throw new Error('Serverfejl ' + r.status); }
     if (!r.ok) throw new Error(d.detail || 'Fejl');
-    updateMeta(d, false);
+    updateMeta(d, false); window.plcStep?.('ACTION');
   } catch (e) { alert(e.message); } finally { b.textContent = t0; b.disabled = false; }
 };
 
@@ -667,7 +694,7 @@ window.runOptWeight = async () => {
     });
     const raw = await r.text(); let d; try { d = JSON.parse(raw); } catch { throw new Error('Serverfejl ' + r.status); }
     if (!r.ok) throw new Error(d.detail || 'Fejl');
-    updateMeta(d, true);
+    updateMeta(d, true); window.plcStep?.('OPT');
   } catch (e) { alert(e.message); } finally { b.textContent = t0; b.disabled = false; }
 };
 
@@ -713,4 +740,68 @@ main{position:relative;background:#020617;display:flex;align-items:center;justif
 #svgView{display:none;background:#fff;padding:20px;border-radius:12px;max-width:90%;max-height:85%}
 `;
 document.head.appendChild(s);
+
+// LEVEL-D PLC LADDER LOGIC & RUNTIME WATCHDOG
+window._plcHistory = [];
+window._plcSubAiAction = null;
+
+window.plcStep = (stepName) => {
+  window._plcHistory.push(stepName);
+  if (window._plcHistory.length > 6) window._plcHistory.shift();
+  const r2 = document.getElementById('rung2');
+  const r3 = document.getElementById('rung3');
+  const box = document.getElementById('plcSubAiBox');
+  const desc = document.getElementById('plcSubAiDesc');
+  const btn = document.getElementById('btnPlcSubAi');
+
+  if (r2) r2.classList.add('energized');
+
+  const hist = window._plcHistory.join('>');
+  if (hist.includes('MERGE>ULTRA') || hist.includes('ULTRA>MERGE')) {
+    if (r3) r3.classList.add('energized');
+    if (box) box.style.display = 'block';
+    if (desc) desc.textContent = 'Kombi [MERGE + ULTRA]: K?r DFM-sikring & FEA-tjek?';
+    if (btn) btn.textContent = 'Sub-AI: K?r Enhanced DFM + FEA';
+    window._plcSubAiAction = async () => { await window.runEnhancedCad(); document.querySelector('button[onclick*="cae"]')?.click(); };
+  } else if (hist.includes('FILL>OPT') || hist.includes('OPT')) {
+    if (r3) r3.classList.add('energized');
+    if (box) box.style.display = 'block';
+    if (desc) desc.textContent = 'Kombi [DMLS GITTER]: Klar til X/Y/Z tv?rsnit & Level-C PDF!';
+    if (btn) btn.textContent = 'Sub-AI: ?bn Y-snit (50%) & Level-C';
+    window._plcSubAiAction = async () => { window.setSliceAxis('y'); window.updateSlicePct(50); };
+  } else if (hist.includes('GEN') || hist.includes('ENHANCED')) {
+    if (r3) r3.classList.add('energized');
+    if (box) box.style.display = 'block';
+    if (desc) desc.textContent = 'Kombi [NY MODEL]: K?r automatisk 1 mm overlap-samling?';
+    if (btn) btn.textContent = 'Sub-AI: Saml sv?vende dele nu';
+    window._plcSubAiAction = async () => { await window.runMergeFloating(); };
+  }
+};
+
+window.runPlcSubAi = async () => {
+  if (window._plcSubAiAction) await window._plcSubAiAction();
+};
+
+// Heartbeat Watchdog hvert 15. sekund
+async function plcHeartbeat() {
+  const st = document.getElementById('plcStateTxt');
+  const r1 = document.getElementById('rung1');
+  try {
+    const r = await fetch('/api/health');
+    const d = await r.json();
+    if (r.ok && d.status === 'OK') {
+      if (st) { st.textContent = 'RUN [OK] (' + d.disk_free_mb + ' MB)'; st.style.color = '#4ade80'; }
+      if (r1) r1.classList.add('energized');
+    } else {
+      if (st) { st.textContent = 'WARN [DEGRADED]'; st.style.color = '#facc15'; }
+      if (r1) r1.classList.remove('energized');
+    }
+  } catch {
+    if (st) { st.textContent = 'FAULT [RECONNECTING]'; st.style.color = '#f87171'; }
+    if (r1) r1.classList.remove('energized');
+  }
+}
+setInterval(plcHeartbeat, 15000);
+setTimeout(plcHeartbeat, 1500);
+
 </script>

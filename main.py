@@ -868,3 +868,28 @@ async def ultra_detail_model(req: UltraDetailReq, request: Request):
             raise HTTPException(status_code=502, detail=f"Groq fejl: {r.text}")
         detailed_scad = clean_scad(r.json()["choices"][0]["message"]["content"])
     return run_openscad(detailed_scad, req.mode, req.dfm_method)
+
+@app.get("/api/health")
+def api_health():
+    import shutil
+    scad_ok = shutil.which("openscad") is not None
+    disk_free_mb = round(shutil.disk_usage("/").free / (1024 * 1024), 1)
+    return {
+        "status": "OK" if scad_ok else "DEGRADED",
+        "openscad_cli": scad_ok,
+        "groq_configured": bool(GROQ_API_KEY and not GROQ_API_KEY.startswith("INDSAET")),
+        "disk_free_mb": disk_free_mb,
+        "renders_count": len(list(FILES_DIR.glob("*.stl")))
+    }
+
+@app.get("/api/level-d")
+def api_level_d(request: Request):
+    check_auth(request)
+    h = api_health()
+    lb = run_level_b_suite()
+    return {
+        "level": "Level-D Runtime Watchdog & PLC Interlocks",
+        "healthy": h["status"] == "OK" and lb["all_passed"],
+        "heartbeat": h,
+        "level_b_ok": lb["all_passed"]
+    }
