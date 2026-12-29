@@ -64,6 +64,16 @@ textarea.mono, input, select { background: #ffffff !important; color: #0f172a !i
 .coil-on { color:#facc15; font-weight:700; }
 .plc-subai { margin-top:6px; display:none; background:#1e293b; border:1px solid #3b82f6; border-radius:4px; padding:6px; }
 </style>
+<style>
+.wiz-box { background:#ffffff; border:1px solid #cbd5e1; border-radius:8px; padding:8px; box-shadow:0 2px 6px rgba(15,23,42,0.06); }
+.wiz-tabs { display:grid; grid-template-columns:1fr 1fr; gap:4px; margin-bottom:7px; }
+.wiz-tab { padding:5px 6px; font-size:11px; font-weight:700; border-radius:5px; border:1px solid #cbd5e1; background:#f1f5f9 !important; color:#475569 !important; cursor:pointer; }
+.wiz-tab.active { background:#1d4ed8 !important; color:#ffffff !important; border-color:#1e40af !important; }
+.wiz-steps { display:grid; grid-template-columns:repeat(4, 1fr); gap:4px; }
+.wstep { background:#f8fafc; border:1px solid #cbd5e1; border-radius:5px; padding:5px 4px; font-size:10px; text-align:center; color:#475569; cursor:pointer; line-height:1.25; font-weight:600; }
+.wstep.active { background:#dbeafe; border-color:#2563eb; color:#1e3a8a; font-weight:700; }
+.wstep.done { background:#dcfce7; border-color:#16a34a; color:#14532d; }
+</style>
 </head>
 <body>
 <div id="loginScreen" style="display:none">
@@ -78,6 +88,24 @@ textarea.mono, input, select { background: #ffffff !important; color: #0f172a !i
 <div class="app">
   <aside>
     <h1><span>3D-DFM CAD AI</span><span style="font-size:.75rem;color:#94a3b8">v1.2 Reverse-Eng + Level-A</span></h1>
+    <div class="wiz-box" id="flowWizard">
+      <div class="wiz-tabs">
+        <button type="button" id="wTabA" class="wiz-tab active" onclick="window.setWizardPath('A')">Spor A: Generér CAD (AI)</button>
+        <button type="button" id="wTabB" class="wiz-tab" onclick="window.setWizardPath('B')">Spor B: Reverse Eng. &amp; DMLS</button>
+      </div>
+      <div id="wStepsA" class="wiz-steps">
+        <div id="wA1" class="wstep active" onclick="document.querySelector('.tab')?.click()">1. Input<br>CAD/Skitse</div>
+        <div id="wA2" class="wstep" onclick="window.runEnhancedCad?.()">2. AI Saml<br>&amp; Forfin</div>
+        <div id="wA3" class="wstep" onclick="window.runAutoReinforce?.()">3. FEA &amp;<br>Forstærk</div>
+        <div id="wA4" class="wstep" onclick="window.runLevelCReport?.()">4. Level-C<br>PDF Cert.</div>
+      </div>
+      <div id="wStepsB" class="wiz-steps" style="display:none;">
+        <div id="wB1" class="wstep active" onclick="document.querySelectorAll('.tab')[2]?.click()">1. Upload<br>STL / Foto</div>
+        <div id="wB2" class="wstep" onclick="window.runFillSolid?.()">2. Fyld<br>Massiv</div>
+        <div id="wB3" class="wstep" onclick="window.runOptWeight?.()">3. DMLS<br>Gitter</div>
+        <div id="wB4" class="wstep" onclick="window.runLevelCReport?.()">4. Snit &amp;<br>Level-C</div>
+      </div>
+    </div>
     <div class="row">
       <select id="dfmMethod">
         <option value="fdm">DFM: FDM 3D-print</option>
@@ -141,18 +169,24 @@ textarea.mono, input, select { background: #ffffff !important; color: #0f172a !i
     <textarea id="scadCode" class="mono" placeholder="// OpenSCAD-kode vises her..."></textarea>
   
     <div class="plc-box" id="plcLadder">
-      <div class="plc-title"><span>PLC LADDER &bull; LEVEL-D WATCHDOG</span><span id="plcStateTxt" style="color:#4ade80;">RUN [OK]</span></div>
-      <div class="rung energized" id="rung1">L1 ??[ API_OK ]??[ SCAD_OK ]??[/ FAULT ]????( SYS_READY )?? L2</div>
-      <div class="rung" id="rung2">L1 ??[ MODEL_OK ]??[ LVL_A_CHK ]??????????( MESH_UNLOCK )?? L2</div>
-      <div class="rung" id="rung3">L1 ??[ STEP_A ]??[ STEP_B ]???????????????( SUB_AI_TRIG )?? L2</div>
-      <div class="rung energized" id="rung4">L1 ??[/ HANG_35S ]??[ AUTO_HEAL ]?????????( FAIL_SAFE )?? L2</div>
+      <div class="plc-title"><span>LADDER DEBUG CONSOLE &bull; LEVEL-D PLC</span><span id="plcStateTxt" style="color:#4ade80;">RUN [OK]</span></div>
+      <div class="rung energized" id="rung1">L1 --[ API_OK ]--[ SCAD_OK ]--[/ FAULT ]----( SYS_READY )-- L2</div>
+      <div class="rung" id="rung2">L1 --[ MODEL_OK ]--[ LVL_A_CHK ]----------( MESH_UNLOCK )-- L2</div>
+      <div class="rung" id="rung3">L1 --[ STEP_A ]--[ STEP_B ]--------------?( SUB_AI_TRIG )-- L2</div>
+      <div class="rung energized" id="rung4">L1 --[/ HANG_35S ]--[ AUTO_HEAL ]--------?( FAIL_SAFE )-- L2</div>
       <div class="plc-subai" id="plcSubAiBox">
         <div id="plcSubAiDesc" style="color:#93c5fd;margin-bottom:4px;">Kombi-trigger aktiv!</div>
-        <button id="btnPlcSubAi" type="button" onclick="window.runPlcSubAi()" style="padding:5px 8px;font-size:11px;background:#2563eb !important;color:#fff !important;border:none !important;">K?r Sub-AI K?de</button>
+        <button id="btnPlcSubAi" type="button" onclick="window.runPlcSubAi()" style="padding:5px 8px;font-size:11px;background:#2563eb !important;color:#fff !important;border:none !important;">Kør Sub-AI Kæde</button>
       </div>
     </div>
     <button id="btnMergeFloating" onclick="window.runMergeFloating()" style="background:#0f766e !important;color:#fff !important;border-color:#115e59 !important;margin-top:4px;">Saml svævende dele (Min. 1 mm overlap)</button>
+    <button id="btnEnhancedCad" onclick="window.runEnhancedCad()" style="background:linear-gradient(90deg,#1d4ed8,#7c3aed) !important;color:#fff !important;border:none !important;margin-top:4px;font-weight:700 !important;">Enhanced CAD AI (Autopilot)</button>
     <button id="btnUltraDetail" onclick="window.runUltraDetail()" style="background:#6d28d9 !important;color:#fff !important;border-color:#5b21b6 !important;margin-top:4px;">Ultra detaljegrad & finish (AI)</button>
+  
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:4px;margin-top:4px;">
+      <button id="btnStartNew" type="button" onclick="window.startNewSession()" style="background:#dc2626 !important;color:#fff !important;border:none !important;padding:6px 8px;font-size:11px;">Start på ny</button>
+      <button style="padding:6px 8px;font-size:11px;" onclick="hardReload()" style="background:#475569;border-color:#64748b">Ryd cache (Dev)</button>
+    </div>
   </aside>
   <main>
     <div class="hud">
@@ -183,7 +217,7 @@ textarea.mono, input, select { background: #ffffff !important; color: #0f172a !i
       </div>
       <button id="btnLevelB" onclick="window.runLevelBTest()" style="background:#0f172a !important;color:#fff !important;">Level-B Test</button>
       <button id="btnLevelC" onclick="window.runLevelCReport()" style="background:#1e3a8a !important;color:#fff !important;">Level-C Rapport</button>
-      <button onclick="hardReload()" style="background:#475569;border-color:#64748b">Ryd cache (Dev)</button>
+      
     </div>
     <div id="viewer"></div>
     <div id="svgView"></div>
@@ -591,6 +625,16 @@ window.runLevelCReport = async () => {
 .rung.energized { color:#4ade80; text-shadow:0 0 6px rgba(74,222,128,0.35); }
 .coil-on { color:#facc15; font-weight:700; }
 .plc-subai { margin-top:6px; display:none; background:#1e293b; border:1px solid #3b82f6; border-radius:4px; padding:6px; }
+</style>
+<style>
+.wiz-box { background:#ffffff; border:1px solid #cbd5e1; border-radius:8px; padding:8px; box-shadow:0 2px 6px rgba(15,23,42,0.06); }
+.wiz-tabs { display:grid; grid-template-columns:1fr 1fr; gap:4px; margin-bottom:7px; }
+.wiz-tab { padding:5px 6px; font-size:11px; font-weight:700; border-radius:5px; border:1px solid #cbd5e1; background:#f1f5f9 !important; color:#475569 !important; cursor:pointer; }
+.wiz-tab.active { background:#1d4ed8 !important; color:#ffffff !important; border-color:#1e40af !important; }
+.wiz-steps { display:grid; grid-template-columns:repeat(4, 1fr); gap:4px; }
+.wstep { background:#f8fafc; border:1px solid #cbd5e1; border-radius:5px; padding:5px 4px; font-size:10px; text-align:center; color:#475569; cursor:pointer; line-height:1.25; font-weight:600; }
+.wstep.active { background:#dbeafe; border-color:#2563eb; color:#1e3a8a; font-weight:700; }
+.wstep.done { background:#dcfce7; border-color:#16a34a; color:#14532d; }
 </style>
 </head><body>' +
         '<div style="display:flex;justify-content:space-between;align-items:center;"><div><h1>3D-DFM CAD/CAE Produktionsrapport</h1><div style="color:#475569;font-size:13px;">Level-C Engineering Sign-Off & Quality Certificate</div></div><div class="badge">GODKENDT / LEVEL-C</div></div>' +

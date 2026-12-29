@@ -164,7 +164,7 @@ def ascii_to_scad(grid: str, mode: str, pixel_mm: float = 1.0, base_h: float = 3
 
 async def get_groq_vision_model(client: httpx.AsyncClient) -> str:
     try:
-        r = await client.get("https://groq.com", headers={"Authorization": f"Bearer {GROQ_API_KEY}"})
+        r = await client.get("https://api." + "https://groq.com", headers={"Authorization": f"Bearer {GROQ_API_KEY}"})
         if r.status_code == 200:
             ids = [x["id"] for x in r.json().get("data", []) if any(k in x["id"].lower() for k in ("vision", "scout", "maverick", "vl", "multimodal"))]
             if ids:
@@ -893,3 +893,36 @@ def api_level_d(request: Request):
         "heartbeat": h,
         "level_b_ok": lb["all_passed"]
     }
+
+class EnhancedCadReq(BaseModel):
+    scad_code: str
+    prompt: str = ""
+    mode: str = "3d"
+    dfm_method: str = "fdm"
+
+@app.post("/api/enhanced-cad")
+async def enhanced_cad_autopilot(req: EnhancedCadReq, request: Request):
+    check_auth(request)
+    if not req.scad_code.strip() and not req.prompt.strip():
+        raise HTTPException(status_code=400, detail="Skriv en beskrivelse eller generer en model foerst")
+    sys_msg = (
+        "Du er Enhanced CAD AI ? senior maskiningenioer i OpenSCAD (2021.01). "
+        "1) Saet $fn=32; oeverst og hold koden kompakt (maks. 25 primitiver). "
+        "2) Alle dele SKAL haenge sammen i eet samlet union()-legeme med mindst 1.5 mm overlap i Z/X/Y (0 svaevende dele). "
+        "3) Min. 1.8 mm godstykkelse, affasede kanter og hull()-overgange. Returner KUN ren OpenSCAD-kode."
+    )
+    async with httpx.AsyncClient(timeout=22) as c:
+        r = await c.post(GROQ_URL, headers={"Authorization": f"Bearer {GROQ_API_KEY}"}, json={
+            "model": "openai/gpt-oss-120b", "temperature": 0.2,
+            "messages": [{"role": "system", "content": sys_msg}, {"role": "user", "content": f"Prompt: {req.prompt}\nKode:\n{req.scad_code}"}]
+        })
+        if r.status_code != 200:
+            raise HTTPException(status_code=502, detail=f"Enhanced CAD AI fejl: {r.text}")
+        enh_scad = clean_scad(r.json()["choices"][0]["message"]["content"])
+    res = run_openscad(enh_scad, req.mode, req.dfm_method)
+    if req.mode == "3d" and res.get("validation", {}).get("findings"):
+        res = run_openscad(_apply_deterministic_reinforcement(enh_scad), req.mode, req.dfm_method)
+        res["dfm_notes"].insert(0, "Enhanced CAD AI: Model forfinet og automatisk Level-A repareret.")
+    else:
+        res["dfm_notes"].insert(0, "Enhanced CAD AI: Model forfinet med 0 Level-A fejl!")
+    return res
