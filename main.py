@@ -164,7 +164,7 @@ def ascii_to_scad(grid: str, mode: str, pixel_mm: float = 1.0, base_h: float = 3
 
 async def get_groq_vision_model(client: httpx.AsyncClient) -> str:
     try:
-        r = await client.get("https://api." + "https://groq.com", headers={"Authorization": f"Bearer {GROQ_API_KEY}"})
+        r = await client.get("https://groq.com", headers={"Authorization": f"Bearer {GROQ_API_KEY}"})
         if r.status_code == 200:
             ids = [x["id"] for x in r.json().get("data", []) if any(k in x["id"].lower() for k in ("vision", "scout", "maverick", "vl", "multimodal"))]
             if ids:
@@ -233,7 +233,7 @@ async def generate(req: GenerateReq, request: Request):
         "cnc": "CNC-fraesning: brug min. 3 mm indvendig hjoerneradius og ingen underskaeringer."
     }.get(req.dfm_method, "")
     mode_hint = "VIGTIGT: Output er 2D (.SVG) â€” brug KUN 2D-primitiver (square, circle, polygon, text, difference, union). " if req.mode == "2d" else ""
-    sys_prompt = "Du er senior maskiningenioer i OpenSCAD (version 2021.01). Skriv KUN gyldig OpenSCAD-kode uden markdown eller forklaring. Brug KUN basale primitiver: cube, cylinder, sphere, linear_extrude, union, difference, hull, translate, rotate. VIGTIGT: Alle dele SKAL haenge sammen som eet samlet emne med mindst 1.5 mm overlap i Z/X/Y (ALDRIG svaevende dele i luften).  Brug KUN engelske bogstaver (a-z, 0-9, _) i variabler og moduler â€” ALDRIG ae/oe/aa. Definer alle maal i mm oeverst med Customizer-kommentarer, f.eks. width = 60.0; // [10:1:250] og saet $fn=24; oeverst og hold geometrien kompakt saa OpenSCAD renderer under 5 sekunder. " + dfm_rules
+    sys_prompt = "Du er OpenSCAD-generator (2021.01). Foelg brugerens beskrivelse NOEJAGTIGT (hvis brugeren beder om et groft/simpelt udkast, brug faa primitiver og lavt $fn=8; ellers $fn=24). Brug KUN gyldig OpenSCAD-kode uden markdown, engelske variabelnavne uden dubletter med Customizer-kommentarer oeverst og hold koden kort og hurtig. " + dfm_rules
     user_msg = f"[{req.input_type.upper()}] {mode_hint}{req.prompt}" + (f"\n\nOpdater denne kode:\n{req.scad_code}" if req.scad_code.strip() else "")
     async with httpx.AsyncClient(timeout=35) as client:
         r = await client.post(GROQ_URL, headers={"Authorization": f"Bearer {GROQ_API_KEY}"}, json={"model": "openai/gpt-oss-120b", "temperature": 0.2, "messages": [{"role": "system", "content": sys_prompt}, {"role": "user", "content": user_msg}]})
@@ -902,7 +902,7 @@ async def merge_floating_parts(req: MergeFloatingReq, request: Request):
         new_scad = f'// Deterministisk samlet STL ({res_m["islands"]} dele -> 1 samlet emne med 1,5 mm overlap)\nscale_x = 1.00; // [0.50:0.01:2.00]\nscale_y = 1.00; // [0.50:0.01:2.00]\nscale_z = 1.00; // [0.50:0.01:2.00]\nscale([scale_x, scale_y, scale_z]) import("{jid}.stl", convexity=10);\n'
         (FILES_DIR / f"{jid}.scad").write_text(new_scad, encoding="utf-8")
         info = analyze_stl(str(out_stl), load_kg=5.0, material="PLA", dfm_method=req.dfm_method)
-        msg = f"Deterministisk STL-samling: {res_m['islands']} adskilte dele trukket sammen med {ov_mm:.3f} mm overlap ({req.overlap_mode})!" if res_m["merged"] else "Deterministisk tjek: Emnet best?r allerede af 1 sammenh?ngende del (0 svævende øer)."
+        msg = f"Deterministisk STL-samling: {res_m['islands']} adskilte dele trukket sammen med {ov_mm:.3f} mm overlap ({req.overlap_mode})!" if res_m["merged"] else "Deterministisk tjek: Emnet består allerede af 1 sammenhængende del (0 svævende øer)."
         return {"job_id": jid, "ext": "stl", "scad_code": new_scad, "scad_url": f"/files/{jid}.scad", "model_url": f"/files/{jid}.stl", "params": extract_params(new_scad), "dfm_notes": [msg], "validation": {"findings": info["findings"], "geometry_hash": info["geometry_hash"], "is_watertight": info["is_watertight"], "min_wall_mm": info["min_wall_mm"]}}
     if not GROQ_API_KEY:
         raise HTTPException(status_code=500, detail="GROQ_API_KEY mangler")
