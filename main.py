@@ -16,6 +16,8 @@ CAD_PASSWORD = os.getenv("CAD_PASSWORD", "admin123")
 SECRET_KEY = os.getenv("SECRET_KEY", "fallback-secret").encode()
 GROQ_URL = "https://api.groq.com/openai/v1/chat/completions"
 
+HTTP_CLIENT = httpx.AsyncClient(timeout=35.0, limits=httpx.Limits(max_keepalive_connections=10, max_connections=20))
+
 app = FastAPI(title="3D-DFM CAD/CAE AI")
 FILES_DIR = Path("/opt/openscad-cad/renders")
 FILES_DIR.mkdir(parents=True, exist_ok=True)
