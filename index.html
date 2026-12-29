@@ -296,7 +296,7 @@ window.runGenerate = async () => {
     }
     const prompt = currentTab === 'caliper' ? `Ydre: ${document.getElementById('calOuter').value}, Hul: ${document.getElementById('calHole').value}. ${document.getElementById('promptCaliper').value}` : document.getElementById('promptConstraint').value;
     const r = await fetch('/api/generate', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({input_type:currentTab, dfm_method, mode, prompt, ascii_grid:document.getElementById('asciiGrid').value, scad_code:''})});
-    const d = await r.json(); if (!r.ok) throw new Error(d.detail || 'Fejl'); showResult(d);
+    const raw = await r.text(); let d; try { d = JSON.parse(raw); } catch { throw new Error('Serverfejl (' + r.status + '): ' + raw.slice(0, 120)); } if (!r.ok) throw new Error(d.detail || 'Fejl'); showResult(d);
   } catch (e) { box.textContent = e.message; }
 };
 
@@ -305,7 +305,7 @@ window.runRender = async () => {
   const box = document.getElementById('dfmBox'); box.textContent = 'Renderer OpenSCAD...';
   try {
     const r = await fetch('/api/render', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({scad_code:'', mode:document.getElementById('mode').value, dfm_method:document.getElementById('dfmMethod').value})});
-    const d = await r.json(); if (!r.ok) throw new Error(d.detail || 'Fejl'); showResult(d);
+    const raw = await r.text(); let d; try { d = JSON.parse(raw); } catch { throw new Error('Serverfejl (' + r.status + '): ' + raw.slice(0, 120)); } if (!r.ok) throw new Error(d.detail || 'Fejl'); showResult(d);
   } catch (e) { box.textContent = e.message; }
 };
 
@@ -317,7 +317,7 @@ window.runCAE = async () => {
   const box = document.getElementById('dfmBox');
   box.textContent = 'Koerer 3D FEA/CAE spaendingsanalyse...';
   const r = await fetch('/api/cae', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({job_id:lastJobId, load_kg:parseFloat(kg)||5, material:'PLA'})});
-  const d = await r.json();
+  const raw = await r.text(); let d; try { d = JSON.parse(raw); } catch { throw new Error('Serverfejl (' + r.status + '): ' + raw.slice(0, 120)); }
   if (!r.ok) { box.textContent = d.detail || 'CAE fejl'; return; }
   const geo = mesh.geometry;
   const cols = new Float32Array(d.heatmap.length * 3);
