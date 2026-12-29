@@ -244,13 +244,35 @@ async def reverse_engineer(
         raw = await f.read()
         if not raw: continue
         if (f.filename or "").lower().endswith(".stl"):
-            tmp_stl = FILES_DIR / f"rev_{uuid.uuid4().hex[:8]}.stl"
-            tmp_stl.write_bytes(raw)
-            try:
-                info = analyze_stl(str(tmp_stl), load_kg=5.0, material="PLA", dfm_method=dfm_method)
-                mesh_summary += f"\n[STL MESH DATA] Ydre maal (X,Y,Z mm): {info['size_mm']}, Min. vaegtykkelse: {info['min_wall_mm']} mm, Volumen: {info['vol_cm3']} cm3, Vandtaet: {info['is_watertight']}."
-            finally:
-                tmp_stl.unlink(missing_ok=True)
+            job_id = uuid.uuid4().hex[:10]
+            stl_path = FILES_DIR / f"{job_id}.stl"
+            orig_path = FILES_DIR / f"{job_id}_orig.stl"
+            stl_path.write_bytes(raw)
+            orig_path.write_bytes(raw)
+            info = analyze_stl(str(stl_path), load_kg=5.0, material="PLA", dfm_method=dfm_method)
+            sz = info.get("size_mm", [50.0, 50.0, 20.0])
+            scad = (
+                f"// Reverse Engineered fra uploadet STL ({sz[0]} x {sz[1]} x {sz[2]} mm)\n"
+                f"scale_x = 1.00; // [0.50:0.01:2.00]\n"
+                f"scale_y = 1.00; // [0.50:0.01:2.00]\n"
+                f"scale_z = 1.00; // [0.50:0.01:2.00]\n"
+                f"scale([scale_x, scale_y, scale_z])\n"
+                f"  import(\"{job_id}_orig.stl\", convexity=10);\n"
+            )
+            scad_path = FILES_DIR / f"{job_id}.scad"
+            scad_path.write_text(scad, encoding="utf-8")
+            notes = [
+                f"?gte STL indl?st 1:1 ({sz[0]} ? {sz[1]} ? {sz[2]} mm, {info.get('vol_cm3', 0)} cm?)",
+                f"Min. v?g: {info.get('min_wall_mm', 0)} mm | Vandt?t: {'Ja' if info.get('is_watertight') else 'Nej'}"
+            ]
+            return {
+                "job_id": job_id, "ext": "stl",
+                "model_url": f"/files/{job_id}.stl",
+                "scad_url": f"/files/{job_id}.scad",
+                "scad_code": scad, "dfm_notes": notes,
+                "params": extract_params(scad),
+                "validation": {"findings": info.get("findings", []), "geometry_hash": info.get("geometry_hash", job_id)}
+            }
         else:
             img = Image.open(io.BytesIO(raw)).convert("RGB")
             img.thumbnail((1400, 1400))
