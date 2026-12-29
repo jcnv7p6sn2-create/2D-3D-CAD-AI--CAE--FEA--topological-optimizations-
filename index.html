@@ -63,6 +63,7 @@
         <option value="fdm">DFM: FDM 3D-print</option>
         <option value="laser">DFM: Laserskæring (2D)</option>
         <option value="cnc">DFM: CNC-fræsning</option>
+        <option value="dmls_brass">DMLS: Messing (Lasersintring)</option>
       </select>
       <input type="file" id="revFilesTop" accept=".stl,image/*" multiple style="display:none" title="Upload .STL og/eller op til 3 fotos">
       <select id="mode">
@@ -128,6 +129,8 @@
       <button onclick="setView('front')">Front</button>
       <button onclick="setView('right')">Højre</button>
       <button onclick="connectSpaceMouse()">3D-mus (WebHID)</button><button id="caeBtn" onclick="runCAE()" style="background:#b91c1c">CAE: Spaending (FEA)</button><button id="reinfBtn" onclick="runReinforce()" style="background:#059669">Auto-forstaerk (FoS &gt; 2.5)</button>
+      <button id="btnOptWeight" style="background:#b45309;border-color:#f59e0b;">Optimer for v?gt (Messing)</button>
+      <button id="btnSlice">Snit: Fra</button>
       <button onclick="hardReload()" style="background:#475569;border-color:#64748b">Ryd cache (Dev)</button>
     </div>
     <div id="viewer"></div>
@@ -374,6 +377,85 @@ window.runReinforce = async () => {
 window.hardReload=async()=>{if('caches'in window){const k=await caches.keys();await Promise.all(k.map(x=>caches.delete(x)));}const u=new URL(location.href);u.searchParams.set('nocache',Date.now());location.replace(u.toString());};
 (function animate(){ requestAnimationFrame(animate); controls.update(); renderer.render(scene, camera); })();
 </script>
+
+<script>
+(() => {
+  const btnOpt = document.getElementById('btnOptWeight');
+  const btnSlice = document.getElementById('btnSlice');
+  let sliceOn = false;
+
+  if (btnOpt) {
+    btnOpt.addEventListener('click', async () => {
+      const stlLink = document.querySelector('.dlbar a[href$=".stl"]');
+      const m = stlLink ? stlLink.getAttribute('href').match(/([a-f0-9]{10})\.stl/) : null;
+      const jobId = (typeof currentJobId !== 'undefined' && currentJobId) ? currentJobId : (m ? m[1] : null);
+      if (!jobId) return alert('Generer eller upload en 3D-model foerst.');
+
+      const oldText = btnOpt.textContent;
+      btnOpt.textContent = 'Beregner gitter...';
+      btnOpt.disabled = true;
+      try {
+        const res = await fetch('/api/optimize-weight', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            job_id: jobId,
+            scad_code: document.querySelector('textarea.mono')?.value || '',
+            cell_size: 8.0,
+            wall_mm: 0.8,
+            shell_mm: 1.5,
+            dfm_method: 'dmls_brass'
+          })
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.detail || 'Fejl ved vaegtoptimering');
+        if (typeof applyResult === 'function') applyResult(data);
+        else if (typeof handleResult === 'function') handleResult(data);
+        else if (typeof showResult === 'function') showResult(data);
+        else if (typeof updateUI === 'function') updateUI(data);
+        else {
+          if (stlLink) stlLink.href = data.model_url;
+          const scadLink = document.querySelector('.dlbar a[href$=".scad"]');
+          if (scadLink) scadLink.href = data.scad_url;
+          const ta = document.querySelector('textarea.mono');
+          if (ta && data.scad_code) ta.value = data.scad_code;
+          const dfmBox = document.getElementById('dfmBox');
+          if (dfmBox && data.dfm_notes) dfmBox.innerHTML = data.dfm_notes.join('<br>');
+          if (typeof loadModel === 'function') loadModel(data.model_url, data.ext);
+          else if (typeof loadSTL === 'function') loadSTL(data.model_url);
+        }
+      } catch (err) {
+        alert(err.message);
+      } finally {
+        btnOpt.textContent = oldText;
+        btnOpt.disabled = false;
+      }
+    });
+  }
+
+  if (btnSlice) {
+    btnSlice.addEventListener('click', () => {
+      sliceOn = !sliceOn;
+      btnSlice.textContent = sliceOn ? 'Snit: Til (50%)' : 'Snit: Fra';
+      if (typeof renderer !== 'undefined') renderer.localClippingEnabled = sliceOn;
+      if (typeof scene !== 'undefined' && typeof THREE !== 'undefined') {
+        const box = new THREE.Box3();
+        scene.traverse(o => { if (o.isMesh && o.geometry) box.expandByObject(o); });
+        const midY = (box.min.y + box.max.y) * 0.5;
+        const plane = new THREE.Plane(new THREE.Vector3(0, -1, 0), midY);
+        scene.traverse(o => {
+          if (o.isMesh && o.material) {
+            o.material.clippingPlanes = sliceOn ? [plane] : [];
+            o.material.side = THREE.DoubleSide;
+            o.material.needsUpdate = true;
+          }
+        });
+      }
+    });
+  }
+})();
+</script>
+
 </body>
 </html>
 

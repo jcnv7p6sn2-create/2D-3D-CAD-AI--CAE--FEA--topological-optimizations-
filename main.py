@@ -7,7 +7,7 @@ from PIL import Image
 from fastapi import FastAPI, HTTPException, Request, Response, UploadFile, File, Form
 from fastapi.responses import HTMLResponse, FileResponse
 from pydantic import BaseModel
-from cae import analyze_stl
+from cae import analyze_stl, load_stl_tris
 
 load_dotenv("/opt/openscad-cad/.env")
 GROQ_API_KEY = os.getenv("GROQ_API_KEY", "")
@@ -176,7 +176,7 @@ def run_openscad(scad_code: str, mode: str, dfm_method: str) -> dict:
     notes = [dfm_map.get(dfm_method, "DFM aktiv")]
     validation = {"schema_version": "1.0.0", "geometry_hash": "", "is_watertight": True, "min_wall_mm": 0.0, "findings": []}
     if ext == "stl":
-        cae_res = analyze_stl(str(out_file), load_kg=5.0, material="PLA", dfm_method=dfm_method)
+        cae_res = analyze_stl(str(out_file), load_kg=5.0, material=("BRASS" if dfm_method == "dmls_brass" else "PLA"), dfm_method=dfm_method)
         validation = {
             "schema_version": cae_res["schema_version"], "geometry_hash": cae_res["geometry_hash"],
             "is_watertight": cae_res["is_watertight"], "min_wall_mm": cae_res["min_wall_mm"],
@@ -249,7 +249,7 @@ async def reverse_engineer(
             orig_path = FILES_DIR / f"{job_id}_orig.stl"
             stl_path.write_bytes(raw)
             orig_path.write_bytes(raw)
-            info = analyze_stl(str(stl_path), load_kg=5.0, material="PLA", dfm_method=dfm_method)
+            info = analyze_stl(str(stl_path), load_kg=5.0, material=("BRASS" if dfm_method == "dmls_brass" else "PLA"), dfm_method=dfm_method)
             sz = info.get("size_mm", [50.0, 50.0, 20.0])
             scad = (
                 f"// Reverse Engineered fra uploadet STL ({sz[0]} x {sz[1]} x {sz[2]} mm)\n"
@@ -396,5 +396,78 @@ async def reinforce_part(req: ReinforceReq, request: Request):
             fb = "$fn=32;\nwidth = 80; // [20:1:250]\nheight = 100; // [20:1:250]\ndepth = 45; // [15:1:200]\nwall = 7; // [2:0.5:20]\nrib_thick = 8; // [2:0.5:20]\nunion(){\n  cube([width,wall,height]);\n  cube([width,depth,wall]);\n  hull(){\n    translate([10,wall,0]) cube([rib_thick,1,height*0.7]);\n    translate([10,depth*0.8,0]) cube([rib_thick,1,wall]);\n  }\n  hull(){\n    translate([width-10-rib_thick,wall,0]) cube([rib_thick,1,height*0.7]);\n    translate([width-10-rib_thick,depth*0.8,0]) cube([rib_thick,1,wall]);\n  }\n}"
             return run_openscad(fb, "3d", req.dfm_method)
 
+class WeightOptReq(BaseModel):
+    job_id: str
+    scad_code: str = ""
+    cell_size: float = 8.0
+    wall_mm: float = 0.8
+    shell_mm: float = 1.5
+    dfm_method: str = "dmls_brass"
 
-
+@app.post("/api/optimize-weight")
+def optimize_weight(req: WeightOptReq, request: Request):
+    check_auth(request)
+    if not re.match(r"^[a-f0-9]{10}$", req.job_id):
+        raise HTTPException(status_code=400, detail="Ugyldigt job_id")
+    src_stl = FILES_DIR / f"{req.job_id}.stl"
+    if not src_stl.exists():
+        raise HTTPException(status_code=404, detail="Generer eller upload en 3D-model foerst")
+    info_before = analyze_stl(str(src_stl), load_kg=5.0, material="BRASS", dfm_method="dmls_brass")
+    tris = load_stl_tris(str(src_stl))
+    if tris.size == 0:
+        raise HTTPException(status_code=400, detail="Ugyldig STL-geometri")
+    pts = tris.reshape(-1, 3)
+    bmin, bmax = pts.min(axis=0), pts.max(axis=0)
+    dx, dy, dz = bmax - bmin
+    if min(dx, dy, dz) < 4.5 or info_before["min_wall_mm"] < 4.0:
+        raise HTTPException(status_code=400, detail=f"Emnet er for tyndt ({info_before['min_wall_mm']} mm) til 1,5 mm skal + gitter.")
+    cx, cy = (bmin[0] + bmax[0]) / 2.0, (bmin[1] + bmax[1]) / 2.0
+    ox = dx * 0.22
+    opt_scad = f"""// Vaegtoptimeret til DMLS Messing
+shell_thick = {req.shell_mm}; // [1.0:0.1:3.0]
+cell_pitch = {req.cell_size}; // [5.0:0.5:14.0]
+strut_thick = {max(req.wall_mm, 0.8)}; // [0.8:0.1:2.0]
+drain_dia = 4.5; // [4.0:0.5:8.0]
+module base_part() {{ import("{req.job_id}.stl", convexity=10); }}
+module inner_void() {{
+  minkowski() {{
+    difference() {{
+      translate([{bmin[0]-3}, {bmin[1]-3}, {bmin[2]-3}]) cube([{dx+6}, {dy+6}, {dz+6}]);
+      base_part();
+    }}
+    sphere(r=shell_thick, $fn=10);
+  }}
+}}
+module self_supporting_lattice() {{
+  intersection() {{
+    difference() {{ base_part(); inner_void(); }}
+    union() {{
+      for (x = [{bmin[0]} : cell_pitch : {bmax[0]}])
+        for (z = [{bmin[2]} : cell_pitch : {bmax[2]}]) {{
+          translate([x, {cy}, z]) rotate([0, 45, 0]) cube([strut_thick, {dy+10}, strut_thick], center=true);
+          translate([x, {cy}, z]) rotate([0, -45, 0]) cube([strut_thick, {dy+10}, strut_thick], center=true);
+        }}
+      for (y = [{bmin[1]} : cell_pitch : {bmax[1]}])
+        for (z = [{bmin[2]} : cell_pitch : {bmax[2]}]) {{
+          translate([{cx}, y, z]) rotate([45, 0, 0]) cube([{dx+10}, strut_thick, strut_thick], center=true);
+          translate([{cx}, y, z]) rotate([-45, 0, 0]) cube([{dx+10}, strut_thick, strut_thick], center=true);
+        }}
+    }}
+  }}
+}}
+difference() {{
+  union() {{
+    intersection() {{ base_part(); inner_void(); }}
+    self_supporting_lattice();
+  }}
+  translate([{cx - ox}, {cy}, {bmin[2] - 0.5}]) cylinder(d=drain_dia, h=shell_thick + 4.0, $fn=20);
+  translate([{cx + ox}, {cy}, {bmin[2] - 0.5}]) cylinder(d=drain_dia, h=shell_thick + 4.0, $fn=20);
+}}
+"""
+    res = run_openscad(opt_scad, "3d", "dmls_brass")
+    out_stl = FILES_DIR / f"{res['job_id']}.stl"
+    info_after = analyze_stl(str(out_stl), load_kg=5.0, material="BRASS", dfm_method="dmls_brass")
+    saved_g = round(info_before["mass_g"] - info_after["mass_g"], 1)
+    saved_pct = round((saved_g / max(info_before["mass_g"], 0.1)) * 100, 1)
+    res["dfm_notes"].insert(0, f"Messing (DMLS): Vaegt reduceret fra {info_before['mass_g']} g til {info_after['mass_g']} g (-{saved_g} g / -{saved_pct}%)")
+    return res

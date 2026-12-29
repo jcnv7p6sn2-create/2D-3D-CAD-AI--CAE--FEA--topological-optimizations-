@@ -99,7 +99,7 @@ def check_topology_and_dfm(tris: np.ndarray, dfm_method: str = "fdm", units: str
             max_dim, 250.0, units, "bounding_box_max_axis"
         ))
 
-    wall_limits = {"fdm": 1.2, "cnc": 1.0, "injection": 0.8}
+    wall_limits = {"fdm": 1.2, "cnc": 1.0, "injection": 0.8, "dmls_brass": 0.8}
     min_req_wall = wall_limits.get(dfm_method.lower(), 1.2)
     norms = cross / np.maximum(np.linalg.norm(cross, axis=1, keepdims=True), 1e-9)
     centroids = (v0 + v1 + v2) / 3.0
@@ -159,8 +159,8 @@ def analyze_stl(stl_path: str, load_kg: float = 5.0, material: str = "PLA", dfm_
     areas = 0.5 * np.linalg.norm(cross, axis=1)
     vol_cm3 = topo["volume_mm3"] / 1000.0
 
-    mats = {"PLA": (1.24, 50.0), "PETG": (1.27, 45.0), "ABS": (1.04, 40.0), "ALU": (2.70, 240.0)}
-    dens, yield_mpa = mats.get(material, (1.24, 50.0))
+    mats = {"PLA": (1.24, 50.0), "PETG": (1.27, 45.0), "ABS": (1.04, 40.0), "ALU": (2.70, 240.0), "BRASS": (8.50, 200.0)}
+    dens, yield_mpa = mats.get(material.upper(), (1.24, 50.0))
     mass_g = vol_cm3 * dens
 
     pts = tris.reshape(-1, 3)
