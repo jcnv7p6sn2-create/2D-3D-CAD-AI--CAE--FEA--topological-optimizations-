@@ -26,3 +26,16 @@ main { position: relative; background: #020617; display: flex; align-items: cent
 .dlbar { position: absolute; bottom: 14px; right: 14px; display: flex; gap: 8px; z-index: 10; }
 .dlbar a { padding: 8px 14px; background: #10b981; color: #022c22; font-weight: 700; border-radius: 8px; text-decoration: none; font-size: .85rem; }
 #svgView { display: none; background: #fff; padding: 20px; border-radius: 12px; max-width: 90%; max-height: 85%; }
+
+/* SOLIDWORKS_GUI_THEME */
+:root { --sw-bg: #eef1f5; --sw-panel: #f6f8fa; --sw-border: #bcc6d4; --sw-blue: #1d4ed8; --sw-green: #15803d; --sw-text: #1e293b; }
+body { background: linear-gradient(180deg, #b4cbe4 0%, #e6eef8 65%, #ffffff 100%) !important; color: var(--sw-text) !important; font-family: 'Segoe UI', Tahoma, sans-serif !important; }
+.panel { background: var(--sw-panel) !important; border-right: 1px solid var(--sw-border) !important; color: var(--sw-text) !important; box-shadow: 2px 0 12px rgba(15, 23, 42, 0.08) !important; }
+.hud { background: rgba(238, 241, 245, 0.94) !important; border-bottom: 1px solid var(--sw-border) !important; backdrop-filter: blur(6px); }
+.hud button, .panel button { background: #ffffff !important; color: #1e293b !important; border: 1px solid #94a3b8 !important; border-radius: 4px !important; font-weight: 600 !important; }
+.hud button:hover, .panel button:hover { background: #e0ecff !important; border-color: var(--sw-blue) !important; color: var(--sw-blue) !important; }
+#btnGen, #btnRender, .tab.active { background: var(--sw-blue) !important; color: #ffffff !important; border-color: #1e40af !important; }
+#btnFillSolid { background: var(--sw-green) !important; color: #ffffff !important; border-color: #166534 !important; }
+#btnOptWeight { background: #b45309 !important; color: #ffffff !important; border-color: #d97706 !important; }
+textarea.mono, input, select { background: #ffffff !important; color: #0f172a !important; border: 1px solid #94a3b8 !important; }
+#dfmBox, .valbox { background: #ffffff !important; border-left: 4px solid var(--sw-blue) !important; color: #1e293b !important; }

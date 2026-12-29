@@ -262,8 +262,8 @@ async def reverse_engineer(
             scad_path = FILES_DIR / f"{job_id}.scad"
             scad_path.write_text(scad, encoding="utf-8")
             notes = [
-                f"?gte STL indl?st 1:1 ({sz[0]} ? {sz[1]} ? {sz[2]} mm, {info.get('vol_cm3', 0)} cm?)",
-                f"Min. v?g: {info.get('min_wall_mm', 0)} mm | Vandt?t: {'Ja' if info.get('is_watertight') else 'Nej'}"
+                f"Ægte STL indlæst 1:1 ({sz[0]} ? {sz[1]} ? {sz[2]} mm, {info.get('vol_cm3', 0)} cm?)",
+                f"Min. v?g: {info.get('min_wall_mm', 0)} mm | Vandtæt: {'Ja' if info.get('is_watertight') else 'Nej'}"
             ]
             return {
                 "job_id": job_id, "ext": "stl",
@@ -281,7 +281,7 @@ async def reverse_engineer(
             b64 = base64.b64encode(buf.getvalue()).decode()
             img_contents.append({"type": "image_url", "image_url": {"url": f"data:image/jpeg;base64,{b64}"}})
     specs = f"Skydelaere ydre maal: {cal_outer or 'ikke angivet'}, hul/aksel: {cal_hole or 'ikke angivet'}. Beskrivelse: {prompt}.{mesh_summary}"
-    sys_prompt = "Du er senior reverse-engineering maskiningenioer i OpenSCAD (2021.01). Rekonstruer en ren, parametrisk OpenSCAD-model i mm ud fra billeder, STL-maal og skydelaere-data. Brug KUN basale primitiver (cube, cylinder, sphere, linear_extrude, union, difference, hull, translate, rotate) og engelske variabelnavne med Customizer-kommentarer oeverst og $fn=32;. Returner KUN OpenSCAD-koden."
+    sys_prompt = "Du er senior reverse-engineering maskiningeniør i OpenSCAD (2021.01). Skriv ALLE kommentarer på dansk med æ, ø og å. Rekonstruer en ren, parametrisk OpenSCAD-model i mm ud fra billeder, STL-maal og skydelaere-data. Brug KUN basale primitiver (cube, cylinder, sphere, linear_extrude, union, difference, hull, translate, rotate) og engelske variabelnavne med Customizer-kommentarer oeverst og $fn=32;. Returner KUN OpenSCAD-koden."
     async with httpx.AsyncClient(timeout=50) as client:
         if img_contents:
             payload = {"model": "meta-llama/llama-4-scout-17b-16e-instruct", "temperature": 0.2, "messages": [{"role": "system", "content": sys_prompt}, {"role": "user", "content": [{"type": "text", "text": f"DFM: {dfm_method}, Mode: {mode}. {specs}"}] + img_contents}]}
@@ -582,8 +582,8 @@ scale([scale_x, scale_y, scale_z])
     saved_pct = round((saved_g / max(info_before["mass_g"], 0.1)) * 100, 1)
     notes = [
         f"Messing (DMLS): Vaegt reduceret fra {info_before['mass_g']} g til {info_after['mass_g']} g (-{saved_g} g / -{saved_pct}%)",
-        f"DMLS Messing: {len(room_centers)} gitterrum (>={req.min_room_pct}% vol), 1,5 mm skal, selvb?rende 3D Gyroid-kerne (>=0,8 mm) og 2 bund-dr?nhuller (? 4,5 mm).",
-        f"Mesh klar: {round(out_stl.stat().st_size / 1024, 1)} KB STL | Min. v?g: {info_after['min_wall_mm']} mm | Vandt?t: {'Ja' if info_after['is_watertight'] else 'NEJ'}"
+        f"DMLS Messing: {len(room_centers)} gitterrum (>={req.min_room_pct}% vol), 1,5 mm skal, selvb?rende 3D Gyroid-kerne (>=0,8 mm) og 2 bund-drænhuller (? 4,5 mm).",
+        f"Mesh klar: {round(out_stl.stat().st_size / 1024, 1)} KB STL | Min. v?g: {info_after['min_wall_mm']} mm | Vandtæt: {'Ja' if info_after['is_watertight'] else 'NEJ'}"
     ]
     return {
         "job_id": job_id, "ext": "stl", "scad_code": opt_scad,
@@ -606,7 +606,7 @@ def fill_solid(req: FillSolidReq, request: Request):
     import struct, numpy as np
     if not re.match(r"^[a-f0-9]{10}$", req.job_id): raise HTTPException(400, "Ugyldigt job_id")
     src = FILES_DIR / f"{req.job_id}.stl"
-    if not src.exists(): raise HTTPException(404, "Gener?r eller upload en 3D-model f?rst")
+    if not src.exists(): raise HTTPException(404, "Generér eller upload en 3D-model først")
     tris = load_stl_tris(str(src))
     pts = tris.reshape(-1, 3)
     bmin, bmax = pts.min(axis=0), pts.max(axis=0)
@@ -667,4 +667,4 @@ def fill_solid(req: FillSolidReq, request: Request):
     scad = f'// Massivt udfyldt emne\nscale_x = 1.00; // [0.50:0.01:2.00]\nscale_y = 1.00; // [0.50:0.01:2.00]\nscale_z = 1.00; // [0.50:0.01:2.00]\nscale([scale_x, scale_y, scale_z]) import("{jid}.stl", convexity=10);\n'
     (FILES_DIR / f"{jid}.scad").write_text(scad, encoding="utf-8")
     vol_cm3 = round((float(np.sum(solid))*(step**3))/1000.0, 2)
-    return {"job_id": jid, "ext": "stl", "scad_code": scad, "scad_url": f"/files/{jid}.scad", "model_url": f"/files/{jid}.stl", "params": extract_params(scad), "dfm_notes": [f"Fyldt massivt: Alle indre hulrum lukket ({vol_cm3} cm? | {round(vol_cm3*8.5,1)} g i messing). Klar til v?gtoptimering!"], "validation": {"schema_version":"1.0.0","geometry_hash":jid,"is_watertight":True,"min_wall_mm":round(float(np.min(span)),1),"findings":[]}}
+    return {"job_id": jid, "ext": "stl", "scad_code": scad, "scad_url": f"/files/{jid}.scad", "model_url": f"/files/{jid}.stl", "params": extract_params(scad), "dfm_notes": [f"Fyldt massivt: Alle indre hulrum lukket ({vol_cm3} cm? | {round(vol_cm3*8.5,1)} g i messing). Klar til vægtoptimering!"], "validation": {"schema_version":"1.0.0","geometry_hash":jid,"is_watertight":True,"min_wall_mm":round(float(np.min(span)),1),"findings":[]}}
