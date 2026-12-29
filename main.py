@@ -187,7 +187,7 @@ def run_openscad(scad_code: str, mode: str, dfm_method: str) -> dict:
     scad_file.write_text(final_scad, encoding="utf-8")
     out_file = FILES_DIR / f"{job_id}.{ext}"
     try:
-        proc = subprocess.run(["openscad", "-o", str(out_file), str(scad_file)], capture_output=True, text=True, timeout=18)
+        proc = subprocess.run(["openscad", "-o", str(out_file), str(scad_file)], capture_output=True, text=True, timeout=35)
     except subprocess.TimeoutExpired:
         raise HTTPException(status_code=400, detail="OpenSCAD timeout: Geometrien er for kompleks.")
     if proc.returncode != 0 or not out_file.exists():
@@ -233,9 +233,9 @@ async def generate(req: GenerateReq, request: Request):
         "cnc": "CNC-fraesning: brug min. 3 mm indvendig hjoerneradius og ingen underskaeringer."
     }.get(req.dfm_method, "")
     mode_hint = "VIGTIGT: Output er 2D (.SVG) â€” brug KUN 2D-primitiver (square, circle, polygon, text, difference, union). " if req.mode == "2d" else ""
-    sys_prompt = "Du er senior maskiningenioer i OpenSCAD (version 2021.01). Skriv KUN gyldig OpenSCAD-kode uden markdown eller forklaring. Brug KUN basale primitiver: cube, cylinder, sphere, linear_extrude, union, difference, hull, translate, rotate. VIGTIGT: Alle dele SKAL haenge sammen som eet samlet emne med mindst 1.5 mm overlap i Z/X/Y (ALDRIG svaevende dele i luften).  Brug KUN engelske bogstaver (a-z, 0-9, _) i variabler og moduler â€” ALDRIG ae/oe/aa. Definer alle maal i mm oeverst med Customizer-kommentarer, f.eks. width = 60.0; // [10:1:250] og saet $fn=32; oeverst og hold geometrien kompakt saa OpenSCAD renderer under 5 sekunder. " + dfm_rules
+    sys_prompt = "Du er senior maskiningenioer i OpenSCAD (version 2021.01). Skriv KUN gyldig OpenSCAD-kode uden markdown eller forklaring. Brug KUN basale primitiver: cube, cylinder, sphere, linear_extrude, union, difference, hull, translate, rotate. VIGTIGT: Alle dele SKAL haenge sammen som eet samlet emne med mindst 1.5 mm overlap i Z/X/Y (ALDRIG svaevende dele i luften).  Brug KUN engelske bogstaver (a-z, 0-9, _) i variabler og moduler â€” ALDRIG ae/oe/aa. Definer alle maal i mm oeverst med Customizer-kommentarer, f.eks. width = 60.0; // [10:1:250] og saet $fn=24; oeverst og hold geometrien kompakt saa OpenSCAD renderer under 5 sekunder. " + dfm_rules
     user_msg = f"[{req.input_type.upper()}] {mode_hint}{req.prompt}" + (f"\n\nOpdater denne kode:\n{req.scad_code}" if req.scad_code.strip() else "")
-    async with httpx.AsyncClient(timeout=18) as client:
+    async with httpx.AsyncClient(timeout=35) as client:
         r = await client.post(GROQ_URL, headers={"Authorization": f"Bearer {GROQ_API_KEY}"}, json={"model": "openai/gpt-oss-120b", "temperature": 0.2, "messages": [{"role": "system", "content": sys_prompt}, {"role": "user", "content": user_msg}]})
         if r.status_code != 200:
             raise HTTPException(status_code=502, detail=f"Groq fejl: {r.text}")
@@ -837,3 +837,34 @@ async def merge_floating_parts(req: MergeFloatingReq, request: Request):
             raise HTTPException(status_code=502, detail=f"Groq fejl: {r.text}")
         fixed_scad = clean_scad(r.json()["choices"][0]["message"]["content"])
     return run_openscad(fixed_scad, req.mode, req.dfm_method)
+
+class UltraDetailReq(BaseModel):
+    scad_code: str
+    mode: str = "3d"
+    dfm_method: str = "fdm"
+
+@app.post("/api/ultra-detail")
+async def ultra_detail_model(req: UltraDetailReq, request: Request):
+    check_auth(request)
+    if not req.scad_code.strip():
+        raise HTTPException(status_code=400, detail="Ingen OpenSCAD-kode at opgradere")
+    if not GROQ_API_KEY:
+        raise HTTPException(status_code=500, detail="GROQ_API_KEY mangler")
+    prompt = (
+        "Opgrader denne OpenSCAD-model til ULTRA hoej detaljegrad, organisk finish og industrielt CAD-udseende! "
+        "1) Saet $fn=48; oeverst for silkebloede kurver. "
+        "2) Erstat grove kasser/cylindre med elegante overgange (hull()), affasede kanter, profilriller, mekaniske eller skulpturelle detaljer afhaengigt af emnets type. "
+        "3) VIGTIGT: Alle dele SKAL haenge fysisk sammen som eet samlet union()-legeme med mindst 1.5 mm overlap i Z/X/Y (0 svaevende dele) og min. 1.6 mm godstykkelse. "
+        "4) Behold alle parametriske Customizer-variabler oeverst og brug KUN gyldig OpenSCAD 2021-syntaks og engelske variabelnavne. Returner KUN OpenSCAD-koden.\n\n"
+        + req.scad_code
+    )
+    async with httpx.AsyncClient(timeout=35) as c:
+        r = await c.post(GROQ_URL, headers={"Authorization": f"Bearer {GROQ_API_KEY}"}, json={
+            "model": "openai/gpt-oss-120b",
+            "temperature": 0.25,
+            "messages": [{"role": "user", "content": prompt}]
+        })
+        if r.status_code != 200:
+            raise HTTPException(status_code=502, detail=f"Groq fejl: {r.text}")
+        detailed_scad = clean_scad(r.json()["choices"][0]["message"]["content"])
+    return run_openscad(detailed_scad, req.mode, req.dfm_method)
