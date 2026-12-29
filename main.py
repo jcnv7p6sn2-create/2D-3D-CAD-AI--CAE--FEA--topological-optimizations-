@@ -908,7 +908,7 @@ async def merge_floating_parts(req: MergeFloatingReq, request: Request):
         raise HTTPException(status_code=500, detail="GROQ_API_KEY mangler")
     prompt = (
         "Analyser denne OpenSCAD-kode og find eventuelle svaevende eller adskilte dele. "
-        f"Juster translate()-koordinaterne saa ALLE dele haenger fysisk sammen i eet samlet union()-legeme (0 svaevende dele). Brug {"praecis kant-til-kant beroering (0.0 mm overlap)" if req.overlap_mode == "touch" else "Det Gyldne Snit (phi = 1.618): lad delene overlappe med 1.618 mm eller 16.18% af emnets mindste tværmål"}. "
+        "Juster translate()-koordinaterne saa ALLE dele haenger fysisk sammen i eet samlet union()-legeme (0 svaevende dele). Brug " + ("praecis kant-til-kant beroering (0.0 mm overlap)" if req.overlap_mode == "touch" else "Det Gyldne Snit (phi = 1.618): lad delene overlappe med 1.618 mm eller 16.18% af emnets mindste tvaermaal") + ". "
         "Behold alle parametriske Customizer-variabler oeverst og brug KUN gyldig OpenSCAD 2021-syntaks og engelske variabelnavne. Returner KUN OpenSCAD-koden.\n\n"
         + req.scad_code
     )
