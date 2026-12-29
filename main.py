@@ -558,7 +558,7 @@ def optimize_weight(req: WeightOptReq, request: Request):
     scad_file = FILES_DIR / f"{job_id}.scad"
 
     n_t = len(all_tris)
-    header = b"DMLS Brass Gyroid Lattice".ljust(80, b"")
+    header = b"DMLS Brass Gyroid Lattice".ljust(80, b"\x00")
     buf = bytearray(header + struct.pack("<I", n_t))
     rec = np.zeros((n_t, 50), dtype=np.uint8)
     v_cross = np.cross(all_tris[:, 1] - all_tris[:, 0], all_tris[:, 2] - all_tris[:, 0])
