@@ -44,6 +44,18 @@
   .dlbar a{padding:8px 14px;background:#10b981;color:#022c22;font-weight:700;border-radius:8px;text-decoration:none;font-size:.85rem}
   #svgView{display:none;background:#fff;padding:20px;border-radius:12px;max-width:90%;max-height:85%}
 </style>
+<!-- /* SW_HEAD_OVERRIDES */ -->
+<style>
+body { background: linear-gradient(180deg, #b8cde6 0%, #e8f0fa 65%, #ffffff 100%) !important; color: #1e293b !important; }
+.panel { background: #f4f6f9 !important; border-right: 1px solid #b8c2ce !important; color: #1e293b !important; }
+.hud { background: rgba(241, 245, 249, 0.95) !important; border-bottom: 1px solid #b8c2ce !important; }
+.hud button, .panel button { background: #ffffff !important; color: #0f172a !important; border: 1px solid #94a3b8 !important; font-weight: 600 !important; }
+#btnGen, #btnRender, .tab.active { background: #1d4ed8 !important; color: #ffffff !important; border-color: #1e40af !important; }
+#btnFillSolid { background: #15803d !important; color: #ffffff !important; border-color: #166534 !important; }
+#btnOptWeight { background: #b45309 !important; color: #ffffff !important; border-color: #d97706 !important; }
+textarea.mono, input, select { background: #ffffff !important; color: #0f172a !important; border: 1px solid #94a3b8 !important; }
+#dfmBox, .valbox { background: #ffffff !important; border-left: 4px solid #1d4ed8 !important; color: #1e293b !important; }
+</style>
 </head>
 <body>
 <div id="loginScreen" style="display:none">
@@ -131,7 +143,7 @@
       <button onclick="connectSpaceMouse()">3D-mus (WebHID)</button><button id="caeBtn" onclick="runCAE()" style="background:#b91c1c">CAE: Spænding (FEA)</button><button id="reinfBtn" onclick="runReinforce()" style="background:#059669">Auto-forstærk (FoS &gt; 2.5)</button>
       <button id="btnFillSolid" style="background:#0f766e;border-color:#14b8a6;">Fyld massiv (Solid)</button>
       <button id="btnOptWeight" style="background:#b45309;border-color:#f59e0b;">Optimer for vægt (Messing)</button>
-      <label style="display:inline-flex;align-items:center;gap:4px;font-size:12px;color:#fcd34d;background:#1e293b;padding:4px 8px;border-radius:6px;border:1px solid #475569;">Min. rum: <input id="minRoomSlider" type="range" min="1" max="50" value="10" style="width:70px;accent-color:#f59e0b;" oninput="document.getElementById('minRoomVal').textContent=this.value+'%'"><span id="minRoomVal">10%</span></label>
+      <label style="display:inline-flex;align-items:center;gap:4px;font-size:12px;color:#fcd34d;background:#1e293b;padding:4px 8px;border-radius:6px;border:1px solid #475569;">Min. rum: <input id="minRoomSlider" type="range" min="1" max="50" value="85" style="width:70px;accent-color:#f59e0b;" oninput="document.getElementById('minRoomVal').textContent=this.value+'%'"><span id="minRoomVal">85%</span></label>
       <button id="btnSlice">Snit: Fra</button>
       <button onclick="hardReload()" style="background:#475569;border-color:#64748b">Ryd cache (Dev)</button>
     </div>
@@ -176,11 +188,13 @@ window.addEventListener('pointerup', () => drawing = false);
 window.clearCanvas = () => { ctx.fillStyle = '#fff'; ctx.fillRect(0,0,1024,1659); hasDrawn = false; };
 
 const container = document.getElementById('viewer'), scene = new THREE.Scene();
-scene.background = new THREE.Color(0x020617);
+scene.background = new THREE.Color(0xdbeafe);
 const camera = new THREE.PerspectiveCamera(45, container.clientWidth / container.clientHeight, 0.1, 3000);
 camera.position.set(90, 90, 90);
 const renderer = new THREE.WebGLRenderer({antialias:true});
 renderer.setSize(container.clientWidth, container.clientHeight);
+  renderer.localClippingEnabled = true;
+  window._cadThree = { THREE, scene, renderer };
   window._cadThree = { THREE, scene, renderer };
   
 container.appendChild(renderer.domElement);

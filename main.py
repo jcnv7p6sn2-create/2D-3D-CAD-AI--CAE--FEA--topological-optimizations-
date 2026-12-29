@@ -481,7 +481,8 @@ def optimize_weight(req: WeightOptReq, request: Request):
         core = c_new
 
     total_voxels = max(int(np.sum(inside)), 1)
-    min_comp_voxels = max(1, int(total_voxels * (req.min_room_pct / 100.0)))
+    eff_min_pct = max(1.0, 100.0 - req.min_room_pct)
+    min_comp_voxels = max(1, int(total_voxels * (eff_min_pct / 100.0)))
     visited = np.zeros_like(core)
     filtered_core = np.zeros_like(core)
     room_centers = []
@@ -507,7 +508,7 @@ def optimize_weight(req: WeightOptReq, request: Request):
             room_centers.append((float(np.mean(xs[arr[:, 0]])), float(np.mean(ys[arr[:, 1]])), float(np.min(zs[arr[:, 2]]))))
 
     if not np.any(filtered_core):
-        raise HTTPException(status_code=400, detail=f"Ingen sammenh?ngende indre rum er mindst {req.min_room_pct}% af volumen. S?nk procent-slideren.")
+        raise HTTPException(status_code=400, detail=f"Ingen indre rum er store nok ved {req.min_room_pct}% (kr?ver >={eff_min_pct:.0f}% vol). Tr?k slideren mod h?jre (f.eks. 85%) eller tryk Fyld massiv f?rst.")
 
     shell = inside & (~filtered_core)
     cell_pitch = min(req.cell_size, max(5.0, float(np.min(span)) * 0.45))
