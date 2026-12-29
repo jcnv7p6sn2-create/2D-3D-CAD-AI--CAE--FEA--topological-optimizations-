@@ -425,15 +425,28 @@ function showStl(url, isBrass) {
     rm.forEach(o => ctx.scene.remove(o));
     capMesh = null;
 
-    const hasVCol = !!geom.attributes.color;
-    const mat = new THREE.MeshPhysicalMaterial({
-      color: hasVCol ? 0xffffff : (isBrass ? 0xd9a74a : 0x38bdf8),
-      vertexColors: hasVCol,
-      metalness: isBrass ? 0.80 : 0.25,
-      roughness: isBrass ? 0.23 : 0.35,
-      clearcoat: isBrass ? 0.35 : 0.1,
-      side: THREE.DoubleSide
-    });
+    const dfmTxt = document.getElementById('dfmBox')?.textContent || '';
+    const isInvalidWall = /inf|NaN|Min\. v?g: 0\.0|NEJ/i.test(dfmTxt);
+    const hasVCol = !!geom.attributes.color && !isInvalidWall;
+    const mat = isInvalidWall
+      ? new THREE.MeshPhysicalMaterial({
+          color: 0xfacc15,
+          emissive: 0xeab308,
+          emissiveIntensity: 0.45,
+          transparent: true,
+          opacity: 0.48,
+          roughness: 0.25,
+          depthWrite: false,
+          side: THREE.DoubleSide
+        })
+      : new THREE.MeshPhysicalMaterial({
+          color: hasVCol ? 0xffffff : (isBrass ? 0xd9a74a : 0x38bdf8),
+          vertexColors: hasVCol,
+          metalness: isBrass ? 0.80 : 0.25,
+          roughness: isBrass ? 0.23 : 0.35,
+          clearcoat: isBrass ? 0.35 : 0.1,
+          side: THREE.DoubleSide
+        });
     ctx.scene.add(new THREE.Mesh(geom, mat));
     if (sliceOn) window.applySliceNow();
   });

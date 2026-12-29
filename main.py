@@ -153,7 +153,7 @@ async def auto_heal_scad(scad: str, err: str) -> str:
     async with httpx.AsyncClient(timeout=30) as c:
         r = await c.post(GROQ_URL, headers={"Authorization": f"Bearer {GROQ_API_KEY}"}, json={"model": "openai/gpt-oss-120b", "temperature": 0.1, "messages": [{"role": "system", "content": "Ret syntaksfejlen i denne OpenSCAD-kode og byg den oenskede del faerdig med parametriske maal oeverst. Brug KUN standard OpenSCAD-primitiver og ASCII-variabelnavne. Returner KUN koden."}, {"role": "user", "content": f"Fejl:\n{err}\n\nKode:\n{scad}"}]})
         out = clean_scad(r.json()["choices"][0]["message"]["content"]) if r.status_code == 200 else ""
-        return out if out and ("module " in out or "cube(" in out) else "$fn=32;\nwidth = 80; // [20:1:250]\nheight = 100; // [20:1:250]\ndepth = 40; // [15:1:200]\nwall = 5; // [2:0.5:20]\nrib_thick = 6; // [2:0.5:20]\nunion(){\n  cube([width,wall,height]);\n  cube([width,depth,wall]);\n  hull(){\n    translate([10,wall,0]) cube([rib_thick,1,height*0.65]);\n    translate([10,depth*0.75,0]) cube([rib_thick,1,wall]);\n  }\n  hull(){\n    translate([width-10-rib_thick,wall,0]) cube([rib_thick,1,height*0.65]);\n    translate([width-10-rib_thick,depth*0.75,0]) cube([rib_thick,1,wall]);\n  }\n}"
+        return out if out and ("module " in out or "cube(" in out) else "$fn=48;\nwidth = 80; // [20:1:250]\nheight = 100; // [20:1:250]\ndepth = 40; // [15:1:200]\nwall = 5; // [2:0.5:20]\nrib_thick = 6; // [2:0.5:20]\nunion(){\n  cube([width,wall,height]);\n  cube([width,depth,wall]);\n  hull(){\n    translate([10,wall,0]) cube([rib_thick,1,height*0.65]);\n    translate([10,depth*0.75,0]) cube([rib_thick,1,wall]);\n  }\n  hull(){\n    translate([width-10-rib_thick,wall,0]) cube([rib_thick,1,height*0.65]);\n    translate([width-10-rib_thick,depth*0.75,0]) cube([rib_thick,1,wall]);\n  }\n}"
 
 def run_openscad(scad_code: str, mode: str, dfm_method: str) -> dict:
     job_id = uuid.uuid4().hex[:10]
@@ -209,7 +209,7 @@ async def generate(req: GenerateReq, request: Request):
         "cnc": "CNC-fraesning: brug min. 3 mm indvendig hjoerneradius og ingen underskaeringer."
     }.get(req.dfm_method, "")
     mode_hint = "VIGTIGT: Output er 2D (.SVG) â€” brug KUN 2D-primitiver (square, circle, polygon, text, difference, union). " if req.mode == "2d" else ""
-    sys_prompt = "Du er senior maskiningenioer i OpenSCAD (version 2021.01). Skriv KUN gyldig OpenSCAD-kode uden markdown eller forklaring. Brug KUN basale primitiver: cube, cylinder, sphere, linear_extrude, union, difference, hull, translate, rotate. Brug KUN engelske bogstaver (a-z, 0-9, _) i variabler og moduler â€” ALDRIG ae/oe/aa. Definer alle maal i mm oeverst med Customizer-kommentarer, f.eks. width = 60.0; // [10:1:250] og saet $fn=32; oeverst. " + dfm_rules
+    sys_prompt = "Du er senior maskiningenioer i OpenSCAD (version 2021.01). Skriv KUN gyldig OpenSCAD-kode uden markdown eller forklaring. Brug KUN basale primitiver: cube, cylinder, sphere, linear_extrude, union, difference, hull, translate, rotate. Brug KUN engelske bogstaver (a-z, 0-9, _) i variabler og moduler â€” ALDRIG ae/oe/aa. Definer alle maal i mm oeverst med Customizer-kommentarer, f.eks. width = 60.0; // [10:1:250] og saet $fn=48; oeverst. " + dfm_rules
     user_msg = f"[{req.input_type.upper()}] {mode_hint}{req.prompt}" + (f"\n\nOpdater denne kode:\n{req.scad_code}" if req.scad_code.strip() else "")
     async with httpx.AsyncClient(timeout=35) as client:
         r = await client.post(GROQ_URL, headers={"Authorization": f"Bearer {GROQ_API_KEY}"}, json={"model": "openai/gpt-oss-120b", "temperature": 0.2, "messages": [{"role": "system", "content": sys_prompt}, {"role": "user", "content": user_msg}]})
@@ -281,7 +281,7 @@ async def reverse_engineer(
             b64 = base64.b64encode(buf.getvalue()).decode()
             img_contents.append({"type": "image_url", "image_url": {"url": f"data:image/jpeg;base64,{b64}"}})
     specs = f"Skydelaere ydre maal: {cal_outer or 'ikke angivet'}, hul/aksel: {cal_hole or 'ikke angivet'}. Beskrivelse: {prompt}.{mesh_summary}"
-    sys_prompt = "Du er senior reverse-engineering maskiningeniør i OpenSCAD (2021.01). Skriv ALLE kommentarer på dansk med æ, ø og å. Rekonstruer en ren, parametrisk OpenSCAD-model i mm ud fra billeder, STL-maal og skydelaere-data. Brug KUN basale primitiver (cube, cylinder, sphere, linear_extrude, union, difference, hull, translate, rotate) og engelske variabelnavne med Customizer-kommentarer oeverst og $fn=32;. Returner KUN OpenSCAD-koden."
+    sys_prompt = "Du er senior reverse-engineering maskiningeniør i OpenSCAD (2021.01). Skriv ALLE kommentarer på dansk med æ, ø og å. Rekonstruer en ren, parametrisk OpenSCAD-model i mm ud fra billeder, STL-maal og skydelaere-data. Brug KUN basale primitiver (cube, cylinder, sphere, linear_extrude, union, difference, hull, translate, rotate) og engelske variabelnavne med Customizer-kommentarer oeverst og $fn=48;. Returner KUN OpenSCAD-koden."
     async with httpx.AsyncClient(timeout=50) as client:
         if img_contents:
             payload = {"model": "meta-llama/llama-4-scout-17b-16e-instruct", "temperature": 0.2, "messages": [{"role": "system", "content": sys_prompt}, {"role": "user", "content": [{"type": "text", "text": f"DFM: {dfm_method}, Mode: {mode}. {specs}"}] + img_contents}]}
@@ -307,7 +307,7 @@ async def generate_sketch(request: Request, file: UploadFile = File(...), prompt
     buf = io.BytesIO()
     img.save(buf, format="JPEG", quality=85)
     b64 = base64.b64encode(buf.getvalue()).decode()
-    sys_prompt = "Du er maskiningenioer. Aflaes denne haandskitse/foto og skriv KUN ren parametrisk OpenSCAD-kode i mm med Customizer-variabler oeverst og $fn=32;. Ingen markdown."
+    sys_prompt = "Du er maskiningenioer. Aflaes denne haandskitse/foto og skriv KUN ren parametrisk OpenSCAD-kode i mm med Customizer-variabler oeverst og $fn=48;. Ingen markdown."
     async with httpx.AsyncClient(timeout=45) as client:
         r = await client.post(GROQ_URL, headers={"Authorization": f"Bearer {GROQ_API_KEY}"}, json={"model": "meta-llama/llama-4-scout-17b-16e-instruct", "temperature": 0.2, "messages": [{"role": "system", "content": sys_prompt}, {"role": "user", "content": [{"type": "text", "text": f"DFM: {dfm_method}, Mode: {mode}. Noter: {prompt}"}, {"type": "image_url", "image_url": {"url": f"data:image/jpeg;base64,{b64}"}}]}]})
         if r.status_code != 200:
@@ -393,7 +393,7 @@ async def reinforce_part(req: ReinforceReq, request: Request):
         try:
             return run_openscad(healed, "3d", req.dfm_method)
         except HTTPException:
-            fb = "$fn=32;\nwidth = 80; // [20:1:250]\nheight = 100; // [20:1:250]\ndepth = 45; // [15:1:200]\nwall = 7; // [2:0.5:20]\nrib_thick = 8; // [2:0.5:20]\nunion(){\n  cube([width,wall,height]);\n  cube([width,depth,wall]);\n  hull(){\n    translate([10,wall,0]) cube([rib_thick,1,height*0.7]);\n    translate([10,depth*0.8,0]) cube([rib_thick,1,wall]);\n  }\n  hull(){\n    translate([width-10-rib_thick,wall,0]) cube([rib_thick,1,height*0.7]);\n    translate([width-10-rib_thick,depth*0.8,0]) cube([rib_thick,1,wall]);\n  }\n}"
+            fb = "$fn=48;\nwidth = 80; // [20:1:250]\nheight = 100; // [20:1:250]\ndepth = 45; // [15:1:200]\nwall = 7; // [2:0.5:20]\nrib_thick = 8; // [2:0.5:20]\nunion(){\n  cube([width,wall,height]);\n  cube([width,depth,wall]);\n  hull(){\n    translate([10,wall,0]) cube([rib_thick,1,height*0.7]);\n    translate([10,depth*0.8,0]) cube([rib_thick,1,wall]);\n  }\n  hull(){\n    translate([width-10-rib_thick,wall,0]) cube([rib_thick,1,height*0.7]);\n    translate([width-10-rib_thick,depth*0.8,0]) cube([rib_thick,1,wall]);\n  }\n}"
             return run_openscad(fb, "3d", req.dfm_method)
 
 class WeightOptReq(BaseModel):
@@ -427,7 +427,7 @@ def optimize_weight(req: WeightOptReq, request: Request):
     if float(np.min(span)) < 4.5 or info_before["min_wall_mm"] < 4.0:
         raise HTTPException(status_code=400, detail=f"Emnet er for tyndt ({info_before['min_wall_mm']} mm) til 1,5 mm skal + gitter.")
 
-    res_n = 42
+    res_n = 72
     step = float(np.max(span)) / res_n
     pad = step * 2.0
     xs = np.arange(bmin[0] - pad, bmax[0] + pad, step, dtype=np.float32)
@@ -634,7 +634,7 @@ def fill_solid(req: FillSolidReq, request: Request):
     pts = tris.reshape(-1, 3)
     bmin, bmax = pts.min(axis=0), pts.max(axis=0)
     span = bmax - bmin
-    step = float(np.max(span)) / 36.0
+    step = float(np.max(span)) / 64.0
     xs = np.arange(bmin[0]-step*2, bmax[0]+step*2, step, dtype=np.float32)
     ys = np.arange(bmin[1]-step*2, bmax[1]+step*2, step, dtype=np.float32)
     zs = np.arange(bmin[2]-step*2, bmax[2]+step*2, step, dtype=np.float32)
