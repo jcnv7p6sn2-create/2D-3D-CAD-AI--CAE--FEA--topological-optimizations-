@@ -48,20 +48,20 @@
 <div id="loginScreen" style="display:none">
   <div class="card">
     <h2 style="margin:0;color:#38bdf8">3D-DFM CAD/CAE AI</h2>
-    <p style="margin:0;font-size:.9rem;color:#94a3b8">Log ind for at Ã¥bne vÃ¦rkstedet.</p>
+    <p style="margin:0;font-size:.9rem;color:#94a3b8">Log ind for at åbne værkstedet.</p>
     <input type="password" id="pw" placeholder="Adgangskode" onkeydown="if(event.key==='Enter')doLogin()">
-    <button onclick="doLogin()">LÃ¥s op</button>
+    <button onclick="doLogin()">Lås op</button>
     <div id="loginErr" style="color:#f87171;font-size:.85rem"></div>
   </div>
 </div>
 <div class="app">
   <aside>
-    <h1><span>3D-DFM CAD AI</span><span style="font-size:.75rem;color:#94a3b8">v1.1 Level-A</span></h1>
+    <h1><span>3D-DFM CAD AI</span><span style="font-size:.75rem;color:#94a3b8">v1.2 Reverse-Eng</span></h1>
     <div class="row">
       <select id="dfmMethod">
         <option value="fdm">DFM: FDM 3D-print</option>
-        <option value="laser">DFM: LaserskÃ¦ring (2D)</option>
-        <option value="cnc">DFM: CNC-frÃ¦sning</option>
+        <option value="laser">DFM: Laserskæring (2D)</option>
+        <option value="cnc">DFM: CNC-fræsning</option>
       </select>
       <select id="mode">
         <option value="3d">Output: 3D (.STL)</option>
@@ -70,7 +70,7 @@
     </div>
     <div class="tabs">
       <div class="tab active" onclick="setTab('constraint',this)">Mating</div>
-      <div class="tab" onclick="setTab('caliper',this)">SkydelÃ¦re</div>
+      <div class="tab" onclick="setTab('caliper',this)">Reverse Eng.</div>
       <div class="tab" onclick="setTab('sketch',this)">Skitse/Foto</div>
       <div class="tab" onclick="setTab('ascii',this)">Pixel/ASCII</div>
     </div>
@@ -79,10 +79,11 @@
     </div>
     <div id="tab-caliper" class="panel">
       <div class="row">
-        <input id="calOuter" placeholder="Ydre mÃ¥l (mm), f.eks. 60x40x15">
-        <input id="calHole" placeholder="Hul/aksel (mm), f.eks. Ã˜12.0">
+        <input id="calOuter" placeholder="Ydre mål (mm), f.eks. 60x40x15">
+        <input id="calHole" placeholder="Hul/aksel (mm), f.eks. Ø12.0">
       </div>
-      <textarea id="promptCaliper" rows="2" placeholder="Ã˜vrige skydelÃ¦re-mÃ¥l, notgang, boltmÃ¸nster..."></textarea>
+      <input type="file" id="revFiles" accept=".stl,image/*" multiple>
+      <textarea id="promptCaliper" rows="2" placeholder="Upload .STL og/eller op til 3 fotos (forfra/side/top) + beskriv funktion, notgang eller pasform..."></textarea>
     </div>
     <div id="tab-sketch" class="panel">
       <div class="row">
@@ -90,7 +91,7 @@
         <button class="sec" style="width:90px" onclick="clearCanvas()">Ryd ark</button>
       </div>
       <canvas id="sketchCanvas" width="1024" height="1659"></canvas>
-      <input id="promptSketch" placeholder="Noter/mÃ¥l i mm til skitsen (valgfri)...">
+      <input id="promptSketch" placeholder="Noter/mål i mm til skitsen (valgfri)...">
     </div>
     <div id="tab-ascii" class="panel">
       <textarea id="asciiGrid" class="mono" rows="6">##########
@@ -101,12 +102,16 @@
 ##########</textarea>
     </div>
     <div class="row">
-      <button onclick="runGenerate()">GenerÃ©r CAD</button>
-      <button class="sec" onclick="runRender()">OpdatÃ©r kode</button>
+      <button onclick="runGenerate()">Generér CAD</button>
+      <button class="sec" onclick="runRender()">Opdatér kode</button>
     </div>
-    <div id="dfmBox">Klar. VÃ¦lg input og tryk GenerÃ©r CAD.</div>
+    <div id="dfmBox">Klar. Vælg input og tryk Generér CAD.</div>
     <div id="findingsBox"></div>
-    <div id="revActions" class="row" style="display:none"><button class="sec" style="font-size:.75rem;padding:6px" onclick="document.getElementById('sliders').style.display='flex'">1. Vis skydere</button><button class="sec" style="font-size:.75rem;padding:6px" onclick="runCAE()">2. Level A &amp; FEA</button><button class="sec" style="font-size:.75rem;padding:6px" onclick="runReinforce()">3. DFM-forst?rk</button></div>
+    <div id="revActions" class="row" style="display:none">
+      <button class="sec" style="font-size:.75rem;padding:6px" onclick="document.getElementById('sliders').style.display='flex'">1. Vis skydere</button>
+      <button class="sec" style="font-size:.75rem;padding:6px" onclick="runCAE()">2. Level A &amp; FEA</button>
+      <button class="sec" style="font-size:.75rem;padding:6px" onclick="runReinforce()">3. DFM-forstærk</button>
+    </div>
     <div id="sliders" style="display:none"></div>
     <textarea id="scadCode" class="mono" placeholder="// OpenSCAD-kode vises her..."></textarea>
   </aside>
@@ -116,11 +121,11 @@
       <button onclick="setView('iso')">Iso</button>
       <button onclick="setView('top')">Top</button>
       <button onclick="setView('front')">Front</button>
-      <button onclick="setView('right')">HÃ¸jre</button>
+      <button onclick="setView('right')">Højre</button>
       <button onclick="connectSpaceMouse()">3D-mus (WebHID)</button>
-      <button id="caeBtn" onclick="runCAE()" style="background:#b91c1c">CAE: Spaending (FEA)</button>
-      <button id="reinfBtn" onclick="runReinforce()" style="background:#059669">Auto-forstaerk (FoS &gt; 2.5)</button>
-      <button onclick="hardReload()" style="background:#475569;border-color:#64748b" title="T?m lokal cache og genindl?s seneste kode">Ryd cache (Dev)</button>
+      <button id="caeBtn" onclick="runCAE()" style="background:#b91c1c">CAE: Spænding (FEA)</button>
+      <button id="reinfBtn" onclick="runReinforce()" style="background:#059669">Auto-forstærk (FoS &gt; 2.5)</button>
+      <button onclick="hardReload()" style="background:#475569;border-color:#64748b">Ryd cache (Dev)</button>
     </div>
     <div id="viewer"></div>
     <div id="svgView"></div>
@@ -131,7 +136,7 @@
   </main>
 </div>
 <script type="importmap">
-{"imports":{"three":"https://unpkg.com","three/addons/":"https://unpkg.com"}}
+{"imports":{"three":"https://https://unpkg.com","three/addons/":"https://https://unpkg.com"}}
 </script>
 <script type="module">
 import * as THREE from 'three';
@@ -156,7 +161,11 @@ window.setTab = (name, el) => {
 const cvs = document.getElementById('sketchCanvas'), ctx = cvs.getContext('2d');
 ctx.fillStyle = '#fff'; ctx.fillRect(0,0,1024,1659); ctx.strokeStyle = '#0f172a'; ctx.lineWidth = 8; ctx.lineCap = 'round';
 let drawing = false, hasDrawn = false;
-const getPos = e => { const r = cvs.getBoundingClientRect(), t = e.touches ? e.touches[0] : e; return {x:(t.clientX-r.left)*(1024/r.width), y:(t.clientY-r.top)*(1659/r.height)}; };
+const getPos = e => {
+  const r = cvs.getBoundingClientRect();
+  const t = (e.touches && e.touches.length) ? e.touches.item(0) : e;
+  return {x: (t.clientX - r.left) * (1024 / r.width), y: (t.clientY - r.top) * (1659 / r.height)};
+};
 cvs.addEventListener('pointerdown', e => { drawing = true; hasDrawn = true; const p = getPos(e); ctx.beginPath(); ctx.moveTo(p.x, p.y); });
 cvs.addEventListener('pointermove', e => { if (!drawing) return; const p = getPos(e); ctx.lineTo(p.x, p.y); ctx.stroke(); });
 window.addEventListener('pointerup', () => drawing = false);
@@ -169,6 +178,12 @@ camera.position.set(90, 90, 90);
 const renderer = new THREE.WebGLRenderer({antialias:true});
 renderer.setSize(container.clientWidth, container.clientHeight);
 container.appendChild(renderer.domElement);
+
+window.addEventListener('resize', () => {
+  camera.aspect = container.clientWidth / container.clientHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(container.clientWidth, container.clientHeight);
+});
 
 let useTrackball = true, controls = new TrackballControls(camera, renderer.domElement);
 controls.rotateSpeed = 3.0; controls.zoomSpeed = 1.2; controls.panSpeed = 0.8;
@@ -187,8 +202,9 @@ window.connectSpaceMouse = async () => {
   if (!navigator.hid) return alert('Brug Chrome/Edge til WebHID 3D-mus.');
   const devs = await navigator.hid.requestDevice({filters:[{vendorId:0x256f},{vendorId:0x046d}]});
   if (devs.length) {
-    await devs[0].open();
-    devs[0].addEventListener('inputreport', e => {
+    const dev = devs.item ? devs.item(0) : devs.at(0);
+    await dev.open();
+    dev.addEventListener('inputreport', e => {
       const d = e.data;
       if (e.reportId===1 && d.byteLength>=6) { camera.position.x += d.getInt16(0,true)*0.002; camera.position.z += d.getInt16(2,true)*0.002; camera.position.y -= d.getInt16(4,true)*0.002; }
       if (e.reportId===2 && d.byteLength>=6 && mesh) { mesh.rotation.x += d.getInt16(0,true)*0.0001; mesh.rotation.z += d.getInt16(2,true)*0.0001; mesh.rotation.y += d.getInt16(4,true)*0.0001; }
@@ -214,24 +230,24 @@ function renderFindings(findings, geomHash) {
   const fbox = document.getElementById('findingsBox');
   if (!findings || !findings.length) {
     fbox.style.display = 'flex';
-    fbox.innerHTML = `<div style="color:#34d399;font-weight:700">âœ“ Level A Regeltjek: 0 afvigelser (hash: ${lastGeomHash || 'n/a'})</div><div style="color:#94a3b8;font-size:.7rem">Potentiel valideringsstatus â€” erstatter ikke autoritativ ingeniÃ¸rgodkendelse.</div>`;
+    fbox.innerHTML = `<div style="color:#34d399;font-weight:700">✓ Level A Regeltjek: 0 afvigelser (hash: ${lastGeomHash || 'n/a'})</div><div style="color:#94a3b8;font-size:.7rem">Potentiel valideringsstatus — erstatter ikke autoritativ ingeniørgodkendelse.</div>`;
     return;
   }
   fbox.style.display = 'flex';
-  fbox.innerHTML = `<div style="color:#fbbf24;font-weight:700">âš  Level A Fund (${findings.length}) â€” krÃ¦ver teknisk gennemgang</div>` +
-    findings.map(f => `<div class="fitem ${f.severity}"><div class="fhead"><span>[${f.rule_id}] ${f.title}</span><span class="badge">${f.severity}</span></div><div style="color:#cbd5e1">${f.evidence}</div><div style="color:#94a3b8;font-size:.7rem">MÃ¥lt: <b>${f.value} ${f.units}</b> | GrÃ¦nse: ${f.limit} ${f.units} | Entitet: ${f.affected_entities} | Conf: 100%</div><div class="revbtns"><button style="background:#059669" onclick="submitReview('${f.rule_id}','accepted',this)">AcceptÃ©r fund</button><button class="sec" onclick="submitReview('${f.rule_id}','rejected',this)">Afvis (false positive)</button></div></div>`).join('');
+  fbox.innerHTML = `<div style="color:#fbbf24;font-weight:700">⚠ Level A Fund (${findings.length}) — kræver teknisk gennemgang</div>` +
+    findings.map(f => `<div class="fitem ${f.severity}"><div class="fhead"><span>[${f.rule_id}] ${f.title}</span><span class="badge">${f.severity}</span></div><div style="color:#cbd5e1">${f.evidence}</div><div style="color:#94a3b8;font-size:.7rem">Målt: <b>${f.value} ${f.units}</b> | Grænse: ${f.limit} ${f.units} | Entitet: ${f.affected_entities} | Conf: 100%</div><div class="revbtns"><button style="background:#059669" onclick="submitReview('${f.rule_id}','accepted',this)">Acceptér fund</button><button class="sec" onclick="submitReview('${f.rule_id}','rejected',this)">Afvis (false positive)</button></div></div>`).join('');
 }
 function showResult(data) {
   lastJobId = data.job_id;
   document.getElementById('scadCode').value = data.scad_code;
-  document.getElementById('dfmBox').innerHTML = data.dfm_notes.map(n => `â€¢ ${n}`).join('<br>');
+  document.getElementById('dfmBox').innerHTML = data.dfm_notes.map(n => `• ${n}`).join('<br>');
   if (data.validation) renderFindings(data.validation.findings, data.validation.geometry_hash);
   document.getElementById('dlBar').style.display = 'flex';
   document.getElementById('dlModel').href = data.model_url; document.getElementById('dlModel').textContent = 'Download .' + data.ext.toUpperCase();
   document.getElementById('dlScad').href = data.scad_url;
   const box = document.getElementById('sliders');
   if (data.params && data.params.length) {
-    box.style.display = 'flex'; box.innerHTML = '<strong style="font-size:.8rem;color:#38bdf8">Parametriske MÃ¥l (mm)</strong>';
+    box.style.display = 'flex'; box.innerHTML = '<strong style="font-size:.8rem;color:#38bdf8">Parametriske Mål (mm)</strong>';
     data.params.forEach(p => {
       const r = document.createElement('div'); r.className = 'srow';
       r.innerHTML = `<span>${p.name}</span><input type="range" min="${p.min}" max="${p.max}" step="${p.step}" value="${p.value}"><span>${p.value}</span>`;
@@ -263,9 +279,9 @@ window.runGenerate = async () => {
     if (currentTab === 'sketch') {
       const fd = new FormData(); fd.append('prompt', document.getElementById('promptSketch').value); fd.append('dfm_method', dfm_method); fd.append('mode', mode);
       const f = document.getElementById('sketchFile');
-      if (f.files.length) fd.append('file', f.files[0]);
+      if (f.files.length) fd.append('file', f.files.item(0));
       else if (hasDrawn) fd.append('file', await new Promise(res => cvs.toBlob(res, 'image/png')), 'sketch.png');
-      else throw new Error('Upload et foto eller tegn pÃ¥ arket fÃ¸rst.');
+      else throw new Error('Upload et foto eller tegn på arket først.');
       const r = await fetch('/api/sketch', {method:'POST', body:fd}), d = await r.json();
       if (!r.ok) throw new Error(d.detail || 'Fejl'); return showResult(d);
     }
@@ -276,12 +292,12 @@ window.runGenerate = async () => {
       fd.append('prompt', document.getElementById('promptCaliper').value);
       fd.append('dfm_method', dfm_method); fd.append('mode', mode);
       const rf = document.getElementById('revFiles');
-      for (let i = 0; i < Math.min(rf.files.length, 3); i++) fd.append('files', rf.files[i]);
+      for (let i = 0; i < Math.min(rf.files.length, 3); i++) fd.append('files', rf.files.item(i));
       const r = await fetch('/api/reverse', {method:'POST', body:fd}), d = await r.json();
       if (!r.ok) throw new Error(d.detail || 'Reverse-fejl');
       showResult(d); document.getElementById('revActions').style.display = 'flex'; return;
     }
-    const prompt = currentTab === 'caliper' ? `Ydre: ${document.getElementById('calOuter').value}, Hul: ${document.getElementById('calHole').value}. ${document.getElementById('promptCaliper').value}` : document.getElementById('promptConstraint').value;
+    const prompt = document.getElementById('promptConstraint').value;
     const r = await fetch('/api/generate', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({input_type:currentTab, dfm_method, mode, prompt, ascii_grid:document.getElementById('asciiGrid').value, scad_code:''})});
     const d = await r.json(); if (!r.ok) throw new Error(d.detail || 'Fejl'); showResult(d);
   } catch (e) { box.textContent = e.message; }
@@ -297,16 +313,16 @@ window.runRender = async () => {
 };
 
 window.runCAE = async () => {
-  if (!lastJobId || !mesh) return alert('Generer en 3D-model foerst!');
-  const kg = prompt('Indtast belastning paa krog/udkragning i kg (f.eks. 5 eller 15):', '5');
+  if (!lastJobId || !mesh) return alert('Generer en 3D-model først!');
+  const kg = prompt('Indtast belastning på krog/udkragning i kg (f.eks. 5 eller 15):', '5');
   if (!kg) return;
-  const box = document.getElementById('dfmBox'); box.textContent = 'Koerer 3D FEA/CAE spaendingsanalyse...';
+  const box = document.getElementById('dfmBox'); box.textContent = 'Kører 3D FEA/CAE spændingsanalyse...';
   const r = await fetch('/api/cae', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({job_id:lastJobId, load_kg:parseFloat(kg)||5, material:'PLA', dfm_method:document.getElementById('dfmMethod').value})});
   const d = await r.json();
   if (!r.ok) { box.textContent = d.detail || 'CAE fejl'; return; }
   const geo = mesh.geometry, cols = new Float32Array(d.heatmap.length * 3), maxV = Math.max(...d.heatmap, 0.001);
   for (let i = 0; i < d.heatmap.length; i++) {
-    const v = Math.min(1, (d.heatmap[i] / maxV) * 0.85 + d.heatmap[i] * 0.15);
+    const v = Math.min(1, (d.heatmap.at(i) / maxV) * 0.85 + d.heatmap.at(i) * 0.15);
     cols[i*3] = Math.min(1, Math.max(0, 2*v - 0.5));
     cols[i*3+1] = Math.min(1, Math.max(0, 1.5 - Math.abs(2*v - 1)));
     cols[i*3+2] = Math.min(1, Math.max(0, 1 - 2*v));
@@ -314,24 +330,24 @@ window.runCAE = async () => {
   geo.setAttribute('color', new THREE.BufferAttribute(cols, 3));
   mesh.material.color.setHex(0xffffff); mesh.material.vertexColors = true; mesh.material.needsUpdate = true;
   lastCae = Object.assign({load_kg: parseFloat(kg)||5}, d);
-  const ok = d.fos >= 2.0 ? 'OK (Sikker)' : (d.fos >= 1.2 ? 'GrÃ¦nsetilfaelde' : 'RISIKO FOR BRUD');
-  box.innerHTML = `<strong>CAE / FEA Resultat (${kg} kg PLA):</strong><br>â€¢ Maks. spaending: <b>${d.max_mpa} MPa</b> (flydegraense ${d.yield_mpa} MPa)<br>â€¢ Sikkerhedsfaktor (FoS): <b>${d.fos}x â€” ${ok}</b><br>â€¢ Volumen & Vaegt: <b>${d.vol_cm3} cmÂ³ / ${d.mass_g} g</b> (${d.size_mm.join('Ã—')} mm)`;
+  const ok = d.fos >= 2.0 ? 'OK (Sikker)' : (d.fos >= 1.2 ? 'Grænsetilfælde' : 'RISIKO FOR BRUD');
+  box.innerHTML = `<strong>CAE / FEA Resultat (${kg} kg PLA):</strong><br>• Maks. spænding: <b>${d.max_mpa} MPa</b> (flydegrænse ${d.yield_mpa} MPa)<br>• Sikkerhedsfaktor (FoS): <b>${d.fos}x — ${ok}</b><br>• Volumen &amp; Vægt: <b>${d.vol_cm3} cm³ / ${d.mass_g} g</b> (${d.size_mm.join('×')} mm)`;
   if (d.findings) renderFindings(d.findings, d.geometry_hash);
 };
 
 window.runReinforce = async () => {
   const code = document.getElementById('scadCode').value;
-  if (!code || code.includes('OpenSCAD-kode vises her')) return alert('Generer en 3D-model foerst!');
+  if (!code || code.includes('OpenSCAD-kode vises her')) return alert('Generer en 3D-model først!');
   const kg = lastCae ? lastCae.load_kg : 5, max_mpa = lastCae ? lastCae.max_mpa : 70, fos = lastCae ? lastCae.fos : 0.7;
-  const box = document.getElementById('dfmBox'); box.textContent = 'AI tilfoejer forstaerkningsribber og oeger godstykkelse...';
+  const box = document.getElementById('dfmBox'); box.textContent = 'AI tilføjer forstærkningsribber og øger godstykkelse...';
   try {
     const r = await fetch('/api/reinforce', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({scad_code:code, load_kg:kg, max_mpa, fos, dfm_method:document.getElementById('dfmMethod').value})});
     const txt = await r.text(); let data = {};
     try { data = JSON.parse(txt); } catch (e) { box.textContent = 'Server-svar: ' + txt.slice(0, 140); return; }
-    if (!r.ok) { box.textContent = data.detail || 'Forstaerkningsfejl'; return; }
+    if (!r.ok) { box.textContent = data.detail || 'Forstærkningsfejl'; return; }
     showResult(data);
-    box.innerHTML = '<strong>AI Auto-forstaerkning gennemfoert!</strong><br>' + data.dfm_notes.join('<br>') + '<br>Klik nu <b>CAE: Spaending (FEA)</b> for at verificere den nye FoS.';
-  } catch (err) { box.textContent = 'Netvaerksfejl ved Auto-forstaerk: ' + err.message; }
+    box.innerHTML = '<strong>AI Auto-forstærkning gennemført!</strong><br>' + data.dfm_notes.join('<br>') + '<br>Klik nu <b>CAE: Spænding (FEA)</b> for at verificere den nye FoS.';
+  } catch (err) { box.textContent = 'Netværksfejl ved Auto-forstærk: ' + err.message; }
 };
 
 window.hardReload = async () => {
@@ -348,4 +364,3 @@ window.hardReload = async () => {
 </script>
 </body>
 </html>
-
