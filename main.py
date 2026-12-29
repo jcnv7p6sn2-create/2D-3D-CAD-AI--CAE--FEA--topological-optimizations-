@@ -8,6 +8,7 @@ from fastapi import FastAPI, HTTPException, Request, Response, UploadFile, File,
 from fastapi.responses import HTMLResponse, FileResponse
 from pydantic import BaseModel
 from cae import analyze_stl, load_stl_tris
+from test_level_b import run_level_b_suite
 
 load_dotenv("/opt/openscad-cad/.env")
 GROQ_API_KEY = os.getenv("GROQ_API_KEY", "")
@@ -711,3 +712,8 @@ def fill_solid(req: FillSolidReq, request: Request):
     (FILES_DIR / f"{jid}.scad").write_text(scad, encoding="utf-8")
     vol_cm3 = round((float(np.sum(solid))*(step**3))/1000.0, 2)
     return {"job_id": jid, "ext": "stl", "scad_code": scad, "scad_url": f"/files/{jid}.scad", "model_url": f"/files/{jid}.stl", "params": extract_params(scad), "dfm_notes": [f"Fyldt massivt: Alle indre hulrum lukket ({vol_cm3} cm³ | {round(vol_cm3*8.5,1)} g i messing). Klar til vægtoptimering!"], "validation": {"schema_version":"1.0.0","geometry_hash":jid,"is_watertight":True,"min_wall_mm":round(float(np.min(span)),1),"findings":[]}}
+
+@app.get("/api/level-b")
+def api_level_b(request: Request):
+    check_auth(request)
+    return run_level_b_suite()
