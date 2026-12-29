@@ -464,97 +464,154 @@ window.hardReload=async()=>{if('caches'in window){const k=await caches.keys();aw
 <script type="module">
 import * as THREE from 'three';
 import { STLLoader } from 'three/addons/loaders/STLLoader.js';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 
-const btnOpt = document.getElementById('btnOptWeight');
-const btnSlice = document.getElementById('btnSlice');
-let sliceOn = false;
+let sliceOn = false, capMesh = null;
 
-if (btnOpt) {
-  btnOpt.addEventListener('click', async () => {
-    const stlLink = document.querySelector('.dlbar a[href$=".stl"]');
-    const m = stlLink ? stlLink.getAttribute('href').match(/([a-f0-9]{10})\.stl/) : null;
-    const jobId = m ? m[1] : null;
-    if (!jobId) return alert('Generér eller upload en 3D-model først.');
+function setupSolidWorksRealView(scene, renderer) {
+  if (!scene || scene.userData.realViewReady) return;
+  scene.userData.realViewReady = true;
+  if (renderer) {
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.15;
+    const pmrem = new THREE.PMREMGenerator(renderer);
+    scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+  }
+  const key = new THREE.DirectionalLight(0xfff7ed, 2.0);
+  key.position.set(100, 160, 120);
+  const fill = new THREE.DirectionalLight(0xe0f2fe, 1.0);
+  fill.position.set(-120, 80, -90);
+  const rim = new THREE.DirectionalLight(0xfef08a, 1.2);
+  rim.position.set(0, -100, 80);
+  scene.add(key, fill, rim);
+}
 
-    const oldText = btnOpt.textContent;
-    btnOpt.textContent = 'Beregner gitter...';
-    btnOpt.disabled = true;
-    try {
-      const res = await fetch('/api/optimize-weight', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          job_id: jobId,
-          scad_code: document.querySelector('textarea.mono')?.value || '',
-          cell_size: 7.0,
-          wall_mm: 0.8,
-          shell_mm: 1.5,
-          min_room_pct: parseFloat(document.getElementById('minRoomSlider')?.value || '10'),
-          dfm_method: 'dmls_brass'
-        })
-      });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.detail || 'Fejl ved vægtoptimering');
+function showStl(url, isBrass) {
+  const ctx = window._cadThree;
+  if (!ctx?.scene) return alert('3D-viewer ikke klar endnu.');
+  setupSolidWorksRealView(ctx.scene, ctx.renderer);
 
-      if (stlLink) stlLink.href = data.model_url;
-      const scadLink = document.querySelector('.dlbar a[href$=".scad"]');
-      if (scadLink) scadLink.href = data.scad_url;
-      const ta = document.querySelector('textarea.mono');
-      if (ta && data.scad_code) ta.value = data.scad_code;
-      const dfmBox = document.getElementById('dfmBox');
-      if (dfmBox && data.dfm_notes) dfmBox.innerHTML = data.dfm_notes.join('<br>');
+  new STLLoader().load(url + '?t=' + Date.now(), (geom) => {
+    // 1. Matcher standard -90 deg X-rotation og centrering paa byggepladen
+    geom.rotateX(-Math.PI / 2);
+    geom.computeBoundingBox();
+    const bb = geom.boundingBox;
+    const cx = (bb.min.x + bb.max.x) * 0.5;
+    const cz = (bb.min.z + bb.max.z) * 0.5;
+    geom.translate(-cx, -bb.min.y, -cz);
+    geom.computeVertexNormals();
 
-      const ctx = window._cadThree;
-      if (ctx && ctx.scene) {
-        const loader = new STLLoader();
-        loader.load(data.model_url + '?t=' + Date.now(), (geom) => {
-          geom.computeVertexNormals();
-          const toRemove = [];
-          ctx.scene.traverse(o => { if (o.isMesh) toRemove.push(o); });
-          toRemove.forEach(o => ctx.scene.remove(o));
-          const mat = new THREE.MeshStandardMaterial({
-            color: 0xd4af37,
-            metalness: 0.75,
-            roughness: 0.28,
-            side: THREE.DoubleSide
-          });
-          ctx.scene.add(new THREE.Mesh(geom, mat));
-        });
-      }
-    } catch (err) {
-      alert(err.message);
-    } finally {
-      btnOpt.textContent = oldText;
-      btnOpt.disabled = false;
-    }
+    // 2. Fjern alle gamle meshes/grupper saa der ikke ligger en blaa skyggemodel tilbage
+    const rm = [];
+    ctx.scene.children.forEach(o => { if (o.isMesh || o.isGroup) rm.push(o); });
+    rm.forEach(o => ctx.scene.remove(o));
+    capMesh = null;
+
+    // 3. SolidWorks RealView PBR messing-materiale med refleksioner og kantglans
+    const hasVCol = !!geom.attributes.color;
+    const mat = new THREE.MeshPhysicalMaterial({
+      color: hasVCol ? 0xffffff : (isBrass ? 0xd9a74a : 0x38bdf8),
+      vertexColors: hasVCol,
+      metalness: isBrass ? 0.85 : 0.25,
+      roughness: isBrass ? 0.24 : 0.35,
+      envMapIntensity: 1.35,
+      clearcoat: isBrass ? 0.25 : 0.1,
+      clearcoatRoughness: 0.22,
+      side: THREE.DoubleSide
+    });
+    const mesh = new THREE.Mesh(geom, mat);
+    mesh.castShadow = true;
+    mesh.receiveShadow = true;
+    ctx.scene.add(mesh);
+    if (sliceOn) window.applySliceNow();
   });
 }
 
-if (btnSlice) {
-  btnSlice.addEventListener('click', () => {
-    sliceOn = !sliceOn;
-    btnSlice.textContent = sliceOn ? 'Snit: Til (Gitter)' : 'Snit: Fra';
-    const ctx = window._cadThree || {};
-    if (ctx.renderer) ctx.renderer.localClippingEnabled = sliceOn;
-    if (ctx.scene) {
-      const box = new THREE.Box3();
-      ctx.scene.traverse(o => { if (o.isMesh && o.geometry) box.expandByObject(o); });
-      const center = new THREE.Vector3();
-      box.getCenter(center);
-      const normal = new THREE.Vector3(-0.7, -0.7, 0).normalize();
-      const plane = new THREE.Plane().setFromNormalAndCoplanarPoint(normal, center);
-      ctx.scene.traverse(o => {
-        if (o.isMesh && o.material) {
-          o.material.clippingPlanes = sliceOn ? [plane] : [];
-          o.material.side = THREE.DoubleSide;
-          o.material.needsUpdate = true;
-        }
-      });
+window.applySliceNow = () => {
+  const ctx = window._cadThree;
+  if (!ctx?.scene) return;
+  if (ctx.renderer) ctx.renderer.localClippingEnabled = sliceOn;
+  if (capMesh) { ctx.scene.remove(capMesh); capMesh = null; }
+
+  const box = new THREE.Box3();
+  ctx.scene.traverse(o => { if (o.isMesh && o.geometry) box.expandByObject(o); });
+  if (box.isEmpty()) return;
+
+  const center = new THREE.Vector3();
+  box.getCenter(center);
+  const normal = new THREE.Vector3(-0.7, -0.7, 0).normalize();
+  const plane = new THREE.Plane().setFromNormalAndCoplanarPoint(normal, center);
+
+  ctx.scene.traverse(o => {
+    if (o.isMesh && o.material) {
+      o.material.clippingPlanes = sliceOn ? [plane] : [];
+      o.material.needsUpdate = true;
     }
   });
+
+  if (sliceOn) {
+    const sz = new THREE.Vector3();
+    box.getSize(sz);
+    const ms = Math.max(sz.x, sz.y, sz.z) * 1.15;
+    capMesh = new THREE.Mesh(
+      new THREE.PlaneGeometry(ms, ms),
+      new THREE.MeshBasicMaterial({ color: 0x1d4ed8, transparent: true, opacity: 0.14, side: THREE.DoubleSide, depthWrite: false })
+    );
+    capMesh.position.copy(center);
+    capMesh.lookAt(center.clone().add(normal));
+    ctx.scene.add(capMesh);
+  }
+};
+
+window.runToggleSlice = () => {
+  sliceOn = !sliceOn;
+  const b = document.getElementById('btnSlice');
+  if (b) b.textContent = sliceOn ? 'Snit: Til (Gitter)' : 'Snit: Fra';
+  window.applySliceNow();
+};
+
+function getJid() {
+  const a = document.querySelector('.dlbar a[href$=".stl"]');
+  return a?.getAttribute('href').match(/([a-f0-9]{10})\.stl/)?.[1] || null;
 }
+
+function updateMeta(d, isBrass) {
+  const a = document.querySelector('.dlbar a[href$=".stl"]'); if (a) a.href = d.model_url;
+  const sa = document.querySelector('.dlbar a[href$=".scad"]'); if (sa) sa.href = d.scad_url;
+  const ta = document.querySelector('textarea.mono'); if (ta && d.scad_code) ta.value = d.scad_code;
+  const db = document.getElementById('dfmBox'); if (db && d.dfm_notes) db.innerHTML = d.dfm_notes.join('<br>');
+  showStl(d.model_url, isBrass);
+}
+
+window.runFillSolid = async () => {
+  const jid = getJid();
+  if (!jid) return alert('Gener?r eller upload en 3D-model f?rst.');
+  const b = document.getElementById('btnFillSolid'), t0 = b.textContent;
+  b.textContent = 'Fylder...'; b.disabled = true;
+  try {
+    const r = await fetch('/api/fill-solid', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ job_id: jid }) });
+    const raw = await r.text(); let d; try { d = JSON.parse(raw); } catch { throw new Error('Serverfejl (' + r.status + '): ' + raw.slice(0, 120)); }
+    if (!r.ok) throw new Error(d.detail || 'Fejl ved udfyldning');
+    updateMeta(d, false);
+  } catch (e) { alert(e.message); } finally { b.textContent = t0; b.disabled = false; }
+};
+
+window.runOptWeight = async () => {
+  const jid = getJid();
+  if (!jid) return alert('Gener?r eller upload en 3D-model f?rst.');
+  const b = document.getElementById('btnOptWeight'), t0 = b.textContent;
+  b.textContent = 'Beregner gitter...'; b.disabled = true;
+  try {
+    const r = await fetch('/api/optimize-weight', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({
+      job_id: jid, scad_code: document.querySelector('textarea.mono')?.value || '', cell_size: 8.0, wall_mm: 0.8, shell_mm: 1.5,
+      min_room_pct: parseFloat(document.getElementById('minRoomSlider')?.value || '10'), dfm_method: 'dmls_brass'
+    }) });
+    const raw = await r.text(); let d; try { d = JSON.parse(raw); } catch { throw new Error('Serverfejl (' + r.status + '): ' + raw.slice(0, 120)); }
+    if (!r.ok) throw new Error(d.detail || 'Fejl ved v?gtoptimering');
+    updateMeta(d, true);
+  } catch (e) { alert(e.message); } finally { b.textContent = t0; b.disabled = false; }
+};
 </script>
-
 </body>
 </html>
 
