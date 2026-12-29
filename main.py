@@ -817,7 +817,7 @@ def _merge_stl_islands_deterministic(src_stl: Path, overlap_mm: float = 1.5) -> 
         raise HTTPException(status_code=400, detail="Tom STL-fil")
     n = len(tris)
     q = np.round(tris, 3)
-    # Find forbundne trekant-?er via delte hj?rnepunkter
+    # Find forbundne trekant-øer via delte hjørnepunkter
     pts_flat = q.reshape(-1, 3)
     _, inv = np.unique(pts_flat, axis=0, return_inverse=True)
     tri_v = inv.reshape(n, 3)
@@ -840,7 +840,7 @@ def _merge_stl_islands_deterministic(src_stl: Path, overlap_mm: float = 1.5) -> 
     if len(uniq_r) <= 1:
         return {"merged": False, "islands": 1, "tris": tris}
 
-    # St?rste ? er hovedkroppen; tr?k alle ?vrige sv?vende ?er ind med 1.5 mm overlap
+    # Største ø er hovedkroppen; træk alle øvrige svævende øer ind med 1.5 mm overlap
     main_r = uniq_r[np.argmax(counts)]
     main_pts = tris[roots == main_r].reshape(-1, 3)
     main_center = main_pts.mean(axis=0)
@@ -850,7 +850,7 @@ def _merge_stl_islands_deterministic(src_stl: Path, overlap_mm: float = 1.5) -> 
         if r_id == main_r: continue
         mask = (roots == r_id)
         isl_pts = out_tris[mask].reshape(-1, 3)
-        # Find n?rmeste punktpar mellem sv?vende ? og hovedkrop (sampled)
+        # Find nærmeste punktpar mellem svævende ø og hovedkrop (sampled)
         sub_m = main_pts[::max(1, len(main_pts)//400)]
         sub_i = isl_pts[::max(1, len(isl_pts)//200)]
         diff = sub_m[:, None, :] - sub_i[None, :, :]
@@ -902,13 +902,13 @@ async def merge_floating_parts(req: MergeFloatingReq, request: Request):
         new_scad = f'// Deterministisk samlet STL ({res_m["islands"]} dele -> 1 samlet emne med 1,5 mm overlap)\nscale_x = 1.00; // [0.50:0.01:2.00]\nscale_y = 1.00; // [0.50:0.01:2.00]\nscale_z = 1.00; // [0.50:0.01:2.00]\nscale([scale_x, scale_y, scale_z]) import("{jid}.stl", convexity=10);\n'
         (FILES_DIR / f"{jid}.scad").write_text(new_scad, encoding="utf-8")
         info = analyze_stl(str(out_stl), load_kg=5.0, material="PLA", dfm_method=req.dfm_method)
-        msg = f"Deterministisk STL-samling: {res_m['islands']} adskilte dele trukket sammen med {ov_mm:.3f} mm overlap ({req.overlap_mode})!" if res_m["merged"] else "Deterministisk tjek: Emnet best?r allerede af 1 sammenh?ngende del (0 sv?vende ?er)."
+        msg = f"Deterministisk STL-samling: {res_m['islands']} adskilte dele trukket sammen med {ov_mm:.3f} mm overlap ({req.overlap_mode})!" if res_m["merged"] else "Deterministisk tjek: Emnet best?r allerede af 1 sammenh?ngende del (0 svævende øer)."
         return {"job_id": jid, "ext": "stl", "scad_code": new_scad, "scad_url": f"/files/{jid}.scad", "model_url": f"/files/{jid}.stl", "params": extract_params(new_scad), "dfm_notes": [msg], "validation": {"findings": info["findings"], "geometry_hash": info["geometry_hash"], "is_watertight": info["is_watertight"], "min_wall_mm": info["min_wall_mm"]}}
     if not GROQ_API_KEY:
         raise HTTPException(status_code=500, detail="GROQ_API_KEY mangler")
     prompt = (
         "Analyser denne OpenSCAD-kode og find eventuelle svaevende eller adskilte dele. "
-        "Juster translate()-koordinaterne saa ALLE dele haenger fysisk sammen i eet samlet union()-legeme (0 svaevende dele). Brug {"praecis kant-til-kant beroering (0.0 mm overlap)" if req.overlap_mode == "touch" else "Det Gyldne Snit (phi = 1.618): lad delene overlappe med 1.618 mm eller 16.18% af emnets mindste tv?rm?l"}. "
+        f"Juster translate()-koordinaterne saa ALLE dele haenger fysisk sammen i eet samlet union()-legeme (0 svaevende dele). Brug {"praecis kant-til-kant beroering (0.0 mm overlap)" if req.overlap_mode == "touch" else "Det Gyldne Snit (phi = 1.618): lad delene overlappe med 1.618 mm eller 16.18% af emnets mindste tværmål"}. "
         "Behold alle parametriske Customizer-variabler oeverst og brug KUN gyldig OpenSCAD 2021-syntaks og engelske variabelnavne. Returner KUN OpenSCAD-koden.\n\n"
         + req.scad_code
     )
@@ -991,7 +991,7 @@ async def enhanced_cad_autopilot(req: EnhancedCadReq, request: Request):
     if not req.scad_code.strip() and not req.prompt.strip():
         raise HTTPException(status_code=400, detail="Skriv en beskrivelse eller generer en model foerst")
     sys_msg = (
-        "Du er Enhanced CAD AI ? senior maskiningenioer i OpenSCAD (2021.01). "
+        "Du er Enhanced CAD AI — senior maskiningenioer i OpenSCAD (2021.01). "
         "1) Saet $fn=32; oeverst og hold koden kompakt (maks. 25 primitiver). "
         "2) Alle dele SKAL haenge sammen i eet samlet union()-legeme med mindst 1.5 mm overlap i Z/X/Y (0 svaevende dele). "
         "3) Min. 1.8 mm godstykkelse, affasede kanter og hull()-overgange. Returner KUN ren OpenSCAD-kode."
