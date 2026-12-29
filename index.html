@@ -182,6 +182,7 @@ camera.position.set(90, 90, 90);
 const renderer = new THREE.WebGLRenderer({antialias:true});
 renderer.setSize(container.clientWidth, container.clientHeight);
   window._cadThree = { THREE, scene, renderer };
+  
 container.appendChild(renderer.domElement);
 
 let useTrackball = true, controls = new TrackballControls(camera, renderer.domElement);
