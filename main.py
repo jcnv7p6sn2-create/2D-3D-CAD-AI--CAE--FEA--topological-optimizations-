@@ -187,7 +187,7 @@ def run_openscad(scad_code: str, mode: str, dfm_method: str) -> dict:
     scad_file.write_text(final_scad, encoding="utf-8")
     out_file = FILES_DIR / f"{job_id}.{ext}"
     try:
-        proc = subprocess.run(["openscad", "-o", str(out_file), str(scad_file)], capture_output=True, text=True, timeout=35)
+        proc = subprocess.run(["openscad", "-o", str(out_file), str(scad_file)], capture_output=True, text=True, timeout=18)
     except subprocess.TimeoutExpired:
         raise HTTPException(status_code=400, detail="OpenSCAD timeout: Geometrien er for kompleks.")
     if proc.returncode != 0 or not out_file.exists():
@@ -233,9 +233,9 @@ async def generate(req: GenerateReq, request: Request):
         "cnc": "CNC-fraesning: brug min. 3 mm indvendig hjoerneradius og ingen underskaeringer."
     }.get(req.dfm_method, "")
     mode_hint = "VIGTIGT: Output er 2D (.SVG) â€” brug KUN 2D-primitiver (square, circle, polygon, text, difference, union). " if req.mode == "2d" else ""
-    sys_prompt = "Du er senior maskiningenioer i OpenSCAD (version 2021.01). Skriv KUN gyldig OpenSCAD-kode uden markdown eller forklaring. Brug KUN basale primitiver: cube, cylinder, sphere, linear_extrude, union, difference, hull, translate, rotate. Brug KUN engelske bogstaver (a-z, 0-9, _) i variabler og moduler â€” ALDRIG ae/oe/aa. Definer alle maal i mm oeverst med Customizer-kommentarer, f.eks. width = 60.0; // [10:1:250] og saet $fn=48; oeverst. " + dfm_rules
+    sys_prompt = "Du er senior maskiningenioer i OpenSCAD (version 2021.01). Skriv KUN gyldig OpenSCAD-kode uden markdown eller forklaring. Brug KUN basale primitiver: cube, cylinder, sphere, linear_extrude, union, difference, hull, translate, rotate. Brug KUN engelske bogstaver (a-z, 0-9, _) i variabler og moduler â€” ALDRIG ae/oe/aa. Definer alle maal i mm oeverst med Customizer-kommentarer, f.eks. width = 60.0; // [10:1:250] og saet $fn=32; oeverst og hold geometrien kompakt saa OpenSCAD renderer under 5 sekunder. " + dfm_rules
     user_msg = f"[{req.input_type.upper()}] {mode_hint}{req.prompt}" + (f"\n\nOpdater denne kode:\n{req.scad_code}" if req.scad_code.strip() else "")
-    async with httpx.AsyncClient(timeout=35) as client:
+    async with httpx.AsyncClient(timeout=18) as client:
         r = await client.post(GROQ_URL, headers={"Authorization": f"Bearer {GROQ_API_KEY}"}, json={"model": "openai/gpt-oss-120b", "temperature": 0.2, "messages": [{"role": "system", "content": sys_prompt}, {"role": "user", "content": user_msg}]})
         if r.status_code != 200:
             raise HTTPException(status_code=502, detail=f"Groq fejl: {r.text}")
@@ -247,8 +247,7 @@ async def generate(req: GenerateReq, request: Request):
         try:
             return run_openscad(healed, req.mode, req.dfm_method)
         except HTTPException as e2:
-            healed2 = clean_scad(await auto_heal_scad(healed, str(e2.detail)))
-            return run_openscad(healed2, req.mode, req.dfm_method)
+            raise HTTPException(status_code=400, detail=f"Geometrien var for tung/kompleks: {e2.detail}")
 
 @app.post("/api/reverse")
 async def reverse_engineer(
@@ -394,57 +393,33 @@ def _apply_deterministic_reinforcement(scad: str) -> str:
     def _bump(match):
         name, val, rest = match.group(1), float(match.group(2)), match.group(3)
         if any(k in name.lower() for k in ("wall", "thick", "base", "rib", "shell", "flange")):
-            return f"{name} = {round(val * 1.35, 2)}; // {rest}"
+            new_v = max(2.2, round(val * 1.4, 2))
+            return f"{name} = {new_v}; // {rest}"
         return match.group(0)
     bumped = re.sub(r"^\s*([a-zA-Z_][a-zA-Z0-9_]*)\s*=\s*([0-9.]+)\s*;\s*//\s*(.*)$", _bump, scad, flags=re.M)
     rib_addon = """
 module _cae_gussets() {
   union() {
-    cylinder(r=22, h=4, $fn=48);
+    cylinder(r=22, h=4.5, $fn=36);
     for (ang = [0 : 90 : 270]) {
       rotate([0, 0, ang])
         hull() {
-          translate([4, -2, 0]) cube([18, 4, 4]);
-          translate([4, -2, 0]) cube([5, 4, 24]);
+          translate([3, -2.5, 0]) cube([19, 5, 4.5]);
+          translate([3, -2.5, 0]) cube([6, 5, 24]);
         }
     }
   }
 }
 """
     if "_cae_gussets" not in bumped:
-        bumped = rib_addon + "\nunion() {\n" + bumped + "\n  _cae_gussets();\n}\n"
+        bumped = rib_addon + "\nrender(convexity=10) union() {\n" + bumped + "\n  _cae_gussets();\n}\n"
     return bumped
 
 @app.post("/api/reinforce")
 async def reinforce_part(req: ReinforceReq, request: Request):
     check_auth(request)
-    if not GROQ_API_KEY:
-        raise HTTPException(status_code=400, detail="GROQ_API_KEY mangler")
-    prompt = (
-        f"Denne OpenSCAD-del har en FEA-spaending paa {req.max_mpa} MPa og sikkerhedsfaktor FoS={req.fos}x ved {req.load_kg} kg last (flydegraense 50 MPa). "
-        "Forstaerk konstruktionen strukturelt saa FoS bliver over 1.0x (dev mode): oeg vægtykkelse/pladetykkelse, og tilfoej trekantede forstaerkningsribber (gussets med hull()) i indvendige hjoerner og ved udkragninger uden at daekke skruehuller. "
-        "Behold de parametriske Customizer-variabler oeverst og brug KUN gyldig OpenSCAD 2021-syntaks og engelske variabelnavne. Returner KUN OpenSCAD-koden.\n\n"
-        + req.scad_code
-    )
-    async with httpx.AsyncClient(timeout=45) as c:
-        r = await c.post(GROQ_URL, headers={"Authorization": f"Bearer {GROQ_API_KEY}"}, json={
-            "model": "openai/gpt-oss-120b",
-            "temperature": 0.15,
-            "messages": [{"role": "user", "content": prompt}]
-        })
-        if r.status_code != 200:
-            raise HTTPException(status_code=500, detail=f"Groq fejl: {r.text}")
-        scad = clean_scad(r.json()["choices"][0]["message"]["content"])
-    try:
-        if "import(" in req.scad_code or scad.strip() == req.scad_code.strip(): scad = _apply_deterministic_reinforcement(req.scad_code)
-        return run_openscad(scad, "3d", req.dfm_method)
-    except HTTPException as e:
-        healed = clean_scad(await auto_heal_scad(scad, str(e.detail)))
-        try:
-            return run_openscad(healed, "3d", req.dfm_method)
-        except HTTPException:
-            fb = "$fn=48;\nwidth = 80; // [20:1:250]\nheight = 100; // [20:1:250]\ndepth = 45; // [15:1:200]\nwall = 7; // [2:0.5:20]\nrib_thick = 8; // [2:0.5:20]\nunion(){\n  cube([width,wall,height]);\n  cube([width,depth,wall]);\n  hull(){\n    translate([10,wall,0]) cube([rib_thick,1,height*0.7]);\n    translate([10,depth*0.8,0]) cube([rib_thick,1,wall]);\n  }\n  hull(){\n    translate([width-10-rib_thick,wall,0]) cube([rib_thick,1,height*0.7]);\n    translate([width-10-rib_thick,depth*0.8,0]) cube([rib_thick,1,wall]);\n  }\n}"
-            return run_openscad(fb, "3d", req.dfm_method)
+    fixed_scad = _apply_deterministic_reinforcement(req.scad_code)
+    return run_openscad(fixed_scad, "3d", req.dfm_method)
 
 class WeightOptReq(BaseModel):
     job_id: str

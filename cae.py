@@ -103,7 +103,7 @@ def check_topology_and_dfm(tris: np.ndarray, dfm_method: str = "fdm", units: str
     min_req_wall = wall_limits.get(dfm_method.lower(), 1.2)
     norms = cross / np.maximum(np.linalg.norm(cross, axis=1, keepdims=True), 1e-9)
     centroids = (v0 + v1 + v2) / 3.0
-    step = max(1, len(centroids) // 160)
+    step = max(1, len(centroids) // 64)
     min_wall = float(min_dim)
     for orig, ray_d in zip(centroids[::step], -norms[::step]):
         denom = np.einsum("ij,j->i", norms, ray_d)

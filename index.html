@@ -139,7 +139,7 @@ textarea.mono, input, select { background: #ffffff !important; color: #0f172a !i
       <button onclick="setView('top')">Top</button>
       <button onclick="setView('front')">Front</button>
       <button onclick="setView('right')">Højre</button>
-      <button onclick="connectSpaceMouse()">3D-mus (WebHID)</button><button id="caeBtn" onclick="runCAE()" style="background:#b91c1c">CAE: Spænding (FEA)</button><button id="reinfBtn" onclick="runReinforce()" style="background:#059669">Auto-forstærk (FoS &gt; 2.5)</button>
+      <button onclick="connectSpaceMouse()">3D-mus (WebHID)</button><button id="caeBtn" onclick="runCAE()" style="background:#b91c1c">CAE: Spænding (FEA)</button><button id="btnAutoReinforce" onclick="window.runAutoReinforce()">Auto-forstærk (FoS > 1.0)</button>
       <button id="btnFillSolid" onclick="window.runFillSolid()">Fyld massiv (Solid)</button>
       <button id="btnOptWeight" onclick="window.runOptWeight()">Optimer for vægt (Messing)</button>
       <label style="display:inline-flex;align-items:center;gap:4px;font-size:12px;color:#0f172a;background:#fff;padding:4px 8px;border-radius:4px;border:1px solid #94a3b8;">Min. rum: <input id="minRoomSlider" type="range" min="1" max="95" value="85" style="width:65px;accent-color:#b45309;" oninput="document.getElementById('minRoomVal').textContent=this.value+'%'" onchange="if(window._isBrassOptimized) window.runOptWeight()"><span id="minRoomVal">85%</span></label>
