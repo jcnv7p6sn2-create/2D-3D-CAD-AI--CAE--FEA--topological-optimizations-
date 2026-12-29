@@ -1,7 +1,6 @@
 <!doctype html>
 <html lang="da">
 <head>
-<link rel="stylesheet" href="/style.css">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>3D-DFM CAD/CAE AI</title>
@@ -107,6 +106,7 @@
     </div>
     <div id="dfmBox">Klar. VÃ¦lg input og tryk GenerÃ©r CAD.</div>
     <div id="findingsBox"></div>
+    <div id="revActions" class="row" style="display:none"><button class="sec" style="font-size:.75rem;padding:6px" onclick="document.getElementById('sliders').style.display='flex'">1. Vis skydere</button><button class="sec" style="font-size:.75rem;padding:6px" onclick="runCAE()">2. Level A &amp; FEA</button><button class="sec" style="font-size:.75rem;padding:6px" onclick="runReinforce()">3. DFM-forst?rk</button></div>
     <div id="sliders" style="display:none"></div>
     <textarea id="scadCode" class="mono" placeholder="// OpenSCAD-kode vises her..."></textarea>
   </aside>
@@ -267,6 +267,18 @@ window.runGenerate = async () => {
       else throw new Error('Upload et foto eller tegn pÃ¥ arket fÃ¸rst.');
       const r = await fetch('/api/sketch', {method:'POST', body:fd}), d = await r.json();
       if (!r.ok) throw new Error(d.detail || 'Fejl'); return showResult(d);
+    }
+    if (currentTab === 'caliper') {
+      const fd = new FormData();
+      fd.append('cal_outer', document.getElementById('calOuter').value);
+      fd.append('cal_hole', document.getElementById('calHole').value);
+      fd.append('prompt', document.getElementById('promptCaliper').value);
+      fd.append('dfm_method', dfm_method); fd.append('mode', mode);
+      const rf = document.getElementById('revFiles');
+      for (let i = 0; i < Math.min(rf.files.length, 3); i++) fd.append('files', rf.files[i]);
+      const r = await fetch('/api/reverse', {method:'POST', body:fd}), d = await r.json();
+      if (!r.ok) throw new Error(d.detail || 'Reverse-fejl');
+      showResult(d); document.getElementById('revActions').style.display = 'flex'; return;
     }
     const prompt = currentTab === 'caliper' ? `Ydre: ${document.getElementById('calOuter').value}, Hul: ${document.getElementById('calHole').value}. ${document.getElementById('promptCaliper').value}` : document.getElementById('promptConstraint').value;
     const r = await fetch('/api/generate', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({input_type:currentTab, dfm_method, mode, prompt, ascii_grid:document.getElementById('asciiGrid').value, scad_code:''})});

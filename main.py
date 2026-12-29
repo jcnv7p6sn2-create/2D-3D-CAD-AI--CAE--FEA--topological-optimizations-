@@ -226,6 +226,55 @@ async def generate(req: GenerateReq, request: Request):
             healed2 = clean_scad(await auto_heal_scad(healed, str(e2.detail)))
             return run_openscad(healed2, req.mode, req.dfm_method)
 
+@app.post("/api/reverse")
+async def reverse_engineer(
+    request: Request,
+    files: list[UploadFile] = File(default=[]),
+    cal_outer: str = Form(""),
+    cal_hole: str = Form(""),
+    prompt: str = Form(""),
+    dfm_method: str = Form("fdm"),
+    mode: str = Form("3d")
+):
+    check_auth(request)
+    if not GROQ_API_KEY or GROQ_API_KEY.startswith("INDSAET"):
+        raise HTTPException(status_code=500, detail="GROQ_API_KEY mangler i .env")
+    mesh_summary, img_contents = "", []
+    for f in files[:3]:
+        raw = await f.read()
+        if not raw: continue
+        if (f.filename or "").lower().endswith(".stl"):
+            tmp_stl = OUT_DIR / f"rev_{uuid.uuid4().hex[:8]}.stl"
+            tmp_stl.write_bytes(raw)
+            try:
+                info = analyze_stl(str(tmp_stl), load_kg=5.0, material="PLA", dfm_method=dfm_method)
+                mesh_summary += f"\n[STL MESH DATA] Ydre maal (X,Y,Z mm): {info['size_mm']}, Min. vaegtykkelse: {info['min_wall_mm']} mm, Volumen: {info['vol_cm3']} cm3, Vandtaet: {info['is_watertight']}."
+            finally:
+                tmp_stl.unlink(missing_ok=True)
+        else:
+            img = Image.open(io.BytesIO(raw)).convert("RGB")
+            img.thumbnail((1400, 1400))
+            buf = io.BytesIO()
+            img.save(buf, format="JPEG", quality=85)
+            b64 = base64.b64encode(buf.getvalue()).decode()
+            img_contents.append({"type": "image_url", "image_url": {"url": f"data:image/jpeg;base64,{b64}"}})
+    specs = f"Skydelaere ydre maal: {cal_outer or 'ikke angivet'}, hul/aksel: {cal_hole or 'ikke angivet'}. Beskrivelse: {prompt}.{mesh_summary}"
+    sys_prompt = "Du er senior reverse-engineering maskiningenioer i OpenSCAD (2021.01). Rekonstruer en ren, parametrisk OpenSCAD-model i mm ud fra billeder, STL-maal og skydelaere-data. Brug KUN basale primitiver (cube, cylinder, sphere, linear_extrude, union, difference, hull, translate, rotate) og engelske variabelnavne med Customizer-kommentarer oeverst og $fn=32;. Returner KUN OpenSCAD-koden."
+    async with httpx.AsyncClient(timeout=50) as client:
+        if img_contents:
+            payload = {"model": "meta-llama/llama-4-scout-17b-16e-instruct", "temperature": 0.2, "messages": [{"role": "system", "content": sys_prompt}, {"role": "user", "content": [{"type": "text", "text": f"DFM: {dfm_method}, Mode: {mode}. {specs}"}] + img_contents}]}
+        else:
+            payload = {"model": "openai/gpt-oss-120b", "temperature": 0.2, "messages": [{"role": "system", "content": sys_prompt}, {"role": "user", "content": f"DFM: {dfm_method}, Mode: {mode}. {specs}"}]}
+        r = await client.post(GROQ_URL, headers={"Authorization": f"Bearer {GROQ_API_KEY}"}, json=payload)
+        if r.status_code != 200:
+            raise HTTPException(status_code=502, detail=f"Groq reverse-fejl: {r.text}")
+        scad = clean_scad(r.json()["choices"][0]["message"]["content"])
+    try:
+        return run_openscad(scad, mode, dfm_method)
+    except HTTPException as e:
+        healed = clean_scad(await auto_heal_scad(scad, f"Reverse Eng: {specs}\nFejl: {e.detail}"))
+        return run_openscad(healed, mode, dfm_method)
+
 @app.post("/api/sketch")
 async def generate_sketch(request: Request, file: UploadFile = File(...), prompt: str = Form(""), dfm_method: str = Form("fdm"), mode: str = Form("3d")):
     check_auth(request)
