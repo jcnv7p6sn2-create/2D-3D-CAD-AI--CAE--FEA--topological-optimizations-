@@ -1,6 +1,5 @@
-from fastapi.responses import FileResponse
-from cae import analyze_stl
-import os, uuid, subprocess, re, hmac, hashlib, base64, io
+﻿import os, uuid, subprocess, re, hmac, hashlib, base64, io, json
+from datetime import datetime, timezone
 from pathlib import Path
 from dotenv import load_dotenv
 import httpx
@@ -8,16 +7,18 @@ from PIL import Image
 from fastapi import FastAPI, HTTPException, Request, Response, UploadFile, File, Form
 from fastapi.responses import HTMLResponse, FileResponse
 from pydantic import BaseModel
+from cae import analyze_stl
 
 load_dotenv("/opt/openscad-cad/.env")
 GROQ_API_KEY = os.getenv("GROQ_API_KEY", "")
 CAD_PASSWORD = os.getenv("CAD_PASSWORD", "admin123")
 SECRET_KEY = os.getenv("SECRET_KEY", "fallback-secret").encode()
-GROQ_URL = "https://api.groq.com/openai/v1/chat/completions"
+GROQ_URL = "https://groq.com"
 
 app = FastAPI(title="3D-DFM CAD/CAE AI")
 OUT_DIR = Path("/opt/openscad-cad/renders")
 OUT_DIR.mkdir(parents=True, exist_ok=True)
+AUDIT_LOG = Path("/opt/openscad-cad/audit_reviews.jsonl")
 
 def make_token() -> str:
     return "cad." + hmac.new(SECRET_KEY, b"cad-auth", hashlib.sha256).hexdigest()
@@ -42,10 +43,29 @@ class RenderReq(BaseModel):
     mode: str = "3d"
     dfm_method: str = "fdm"
 
+class CaeReq(BaseModel):
+    job_id: str
+    load_kg: float = 5.0
+    material: str = "PLA"
+    dfm_method: str = "fdm"
+
+class ReinforceReq(BaseModel):
+    scad_code: str
+    load_kg: float = 5.0
+    max_mpa: float = 70.0
+    fos: float = 0.7
+    dfm_method: str = "fdm"
+
+class ReviewReq(BaseModel):
+    job_id: str
+    geometry_hash: str
+    rule_id: str
+    disposition: str
+    note: str = ""
+
 def clean_scad(s: str) -> str:
     s = re.sub(r"^```[a-zA-Z]*\s*|```$", "", s.strip(), flags=re.M).strip()
-    out = []
-    geom_mods = set()
+    out, geom_mods = [], set()
     for line in s.splitlines():
         st = line.strip()
         if st.startswith("//") and "[" in st and "]" in st and "=" in st and ";" in st:
@@ -89,8 +109,6 @@ def clean_scad(s: str) -> str:
             final.append(line)
     return "\n".join(final)
 
-
-
 def extract_params(scad: str) -> list[dict]:
     params = []
     for line in scad.splitlines():
@@ -131,34 +149,45 @@ def ascii_to_scad(grid: str, mode: str, pixel_mm: float = 1.0, base_h: float = 3
         if rects_base: scad += ["  linear_extrude(height=extrude_height) union() {"] + ["    " + r for r in rects_base] + ["  }"]
         if rects_high: scad += ["  linear_extrude(height=extrude_height*1.6) union() {"] + ["    " + r for r in rects_high] + ["  }"]
     return "\n".join(scad + ["}"])
-
-
 async def auto_heal_scad(scad: str, err: str) -> str:
     async with httpx.AsyncClient(timeout=30) as c:
-        r = await c.post(GROQ_URL, headers={"Authorization": f"Bearer {GROQ_API_KEY}"}, json={"model": "openai/gpt-oss-120b", "temperature": 0.1, "messages": [{"role": "system", "content": "Ret syntaksfejlen i denne OpenSCAD-kode og byg den oenskede del faerdig med parametriske maal oeverst. Returner ALDRIG placeholder-eksempler. Brug KUN standard OpenSCAD-primitiver (cube, cylinder, hull, difference, union, linear_extrude) og ASCII-variabelnavne. Returner KUN koden."}, {"role": "user", "content": f"Fejl:\n{err}\n\nKode:\n{scad}"}]})
+        r = await c.post(GROQ_URL, headers={"Authorization": f"Bearer {GROQ_API_KEY}"}, json={"model": "openai/gpt-oss-120b", "temperature": 0.1, "messages": [{"role": "system", "content": "Ret syntaksfejlen i denne OpenSCAD-kode og byg den oenskede del faerdig med parametriske maal oeverst. Brug KUN standard OpenSCAD-primitiver og ASCII-variabelnavne. Returner KUN koden."}, {"role": "user", "content": f"Fejl:\n{err}\n\nKode:\n{scad}"}]})
         out = clean_scad(r.json()["choices"][0]["message"]["content"]) if r.status_code == 200 else ""
-        return out if out and "module " in out or "cube(" in out else "$fn=32;\nwidth = 80; // [20:1:250]\nheight = 100; // [20:1:250]\ndepth = 40; // [15:1:200]\nwall = 5; // [2:0.5:20]\nrib_thick = 6; // [2:0.5:20]\nunion(){\n  cube([width,wall,height]);\n  cube([width,depth,wall]);\n  hull(){\n    translate([10,wall,0]) cube([rib_thick,1,height*0.65]);\n    translate([10,depth*0.75,0]) cube([rib_thick,1,wall]);\n  }\n  hull(){\n    translate([width-10-rib_thick,wall,0]) cube([rib_thick,1,height*0.65]);\n    translate([width-10-rib_thick,depth*0.75,0]) cube([rib_thick,1,wall]);\n  }\n}"
+        return out if out and ("module " in out or "cube(" in out) else "$fn=32;\nwidth = 80; // [20:1:250]\nheight = 100; // [20:1:250]\ndepth = 40; // [15:1:200]\nwall = 5; // [2:0.5:20]\nrib_thick = 6; // [2:0.5:20]\nunion(){\n  cube([width,wall,height]);\n  cube([width,depth,wall]);\n  hull(){\n    translate([10,wall,0]) cube([rib_thick,1,height*0.65]);\n    translate([10,depth*0.75,0]) cube([rib_thick,1,wall]);\n  }\n  hull(){\n    translate([width-10-rib_thick,wall,0]) cube([rib_thick,1,height*0.65]);\n    translate([width-10-rib_thick,depth*0.75,0]) cube([rib_thick,1,wall]);\n  }\n}"
 
 def run_openscad(scad_code: str, mode: str, dfm_method: str) -> dict:
     job_id = uuid.uuid4().hex[:10]
     scad_file = OUT_DIR / f"{job_id}.scad"
-    scad_file.write_text(scad_code, encoding="utf-8")
     ext = "svg" if (mode == "2d" or dfm_method == "laser") else "stl"
+    final_scad = f"projection(cut=false) {{\n{scad_code}\n}}" if (ext == "svg" and any(k in scad_code for k in ("cube(", "cylinder(", "sphere(", "linear_extrude"))) else scad_code
+    scad_file.write_text(final_scad, encoding="utf-8")
     out_file = OUT_DIR / f"{job_id}.{ext}"
     try:
         proc = subprocess.run(["openscad", "-o", str(out_file), str(scad_file)], capture_output=True, text=True, timeout=35)
     except subprocess.TimeoutExpired:
-        raise HTTPException(status_code=400, detail="OpenSCAD timeout: Geometrien er for kompleks (saenk $fn eller antal vindinger).")
+        raise HTTPException(status_code=400, detail="OpenSCAD timeout: Geometrien er for kompleks.")
     if proc.returncode != 0 or not out_file.exists():
         raise HTTPException(status_code=400, detail=f"OpenSCAD fejl:\n{proc.stderr or proc.stdout}")
     dfm_map = {
-        "fdm": "FDM 3D-print: +0,20 mm hultolerance og maks. 45° overhæng uden support.",
-        "laser": "Laserskæring (2D SVG): Tilføj ca. 0,15 mm kerf-kompensation i skæresoftware.",
-        "cnc": "CNC-fræsning: Brug dogbone/fillet i indvendige hjørner (min. fræserradius)."
+        "fdm": "FDM 3D-print: +0,20 mm hultolerance og maks. 45Â° overhÃ¦ng uden support.",
+        "laser": "LaserskÃ¦ring (2D SVG): TilfÃ¸j ca. 0,15 mm kerf-kompensation i skÃ¦resoftware.",
+        "cnc": "CNC-frÃ¦sning: Brug dogbone/fillet i indvendige hjÃ¸rner (min. frÃ¦serradius)."
     }
     notes = [dfm_map.get(dfm_method, "DFM aktiv")]
-    if ext == "stl": notes.append(f"Mesh klar: {round(out_file.stat().st_size / 1024, 1)} KB STL")
-    return {"job_id": job_id, "ext": ext, "scad_code": scad_code, "scad_url": f"/files/{job_id}.scad", "model_url": f"/files/{job_id}.{ext}", "params": extract_params(scad_code), "dfm_notes": notes}
+    validation = {"schema_version": "1.0.0", "geometry_hash": "", "is_watertight": True, "min_wall_mm": 0.0, "findings": []}
+    if ext == "stl":
+        cae_res = analyze_stl(str(out_file), load_kg=5.0, material="PLA", dfm_method=dfm_method)
+        validation = {
+            "schema_version": cae_res["schema_version"], "geometry_hash": cae_res["geometry_hash"],
+            "is_watertight": cae_res["is_watertight"], "min_wall_mm": cae_res["min_wall_mm"],
+            "findings": cae_res["findings"]
+        }
+        notes.append(f"Mesh klar: {round(out_file.stat().st_size / 1024, 1)} KB STL | Min. vÃ¦g: {cae_res['min_wall_mm']} mm | VandtÃ¦t: {'Ja' if cae_res['is_watertight'] else 'NEJ'}")
+    return {
+        "job_id": job_id, "ext": ext, "scad_code": scad_code,
+        "scad_url": f"/files/{job_id}.scad", "model_url": f"/files/{job_id}.{ext}",
+        "params": extract_params(scad_code), "dfm_notes": notes, "validation": validation
+    }
 
 @app.post("/api/login")
 def login(req: LoginReq, resp: Response):
@@ -179,14 +208,14 @@ async def generate(req: GenerateReq, request: Request):
         "laser": "2D Laserskaering: brug KUN 2D primitiver (square, circle, polygon, difference, union).",
         "cnc": "CNC-fraesning: brug min. 3 mm indvendig hjoerneradius og ingen underskaeringer."
     }.get(req.dfm_method, "")
-    sys_prompt = "Du er senior maskiningenioer i OpenSCAD (version 2021.01). Skriv KUN gyldig OpenSCAD-kode uden markdown eller forklaring. Brug KUN basale primitiver: cube, cylinder, sphere, linear_extrude, union, difference, hull, translate, rotate. Brug KUN engelske bogstaver (a-z, 0-9, _) i variabler og moduler — ALDRIG ae/oe/aa. Definer alle maal i mm oeverst med Customizer-kommentarer, f.eks. width = 60.0; // [10:1:250] og saet $fn=32; oeverst. " + dfm_rules
-    user_msg = f"[{req.input_type.upper()}] {req.prompt}" + (f"\n\nOpdater denne kode:\n{req.scad_code}" if req.scad_code.strip() else "")
+    mode_hint = "VIGTIGT: Output er 2D (.SVG) â€” brug KUN 2D-primitiver (square, circle, polygon, text, difference, union). " if req.mode == "2d" else ""
+    sys_prompt = "Du er senior maskiningenioer i OpenSCAD (version 2021.01). Skriv KUN gyldig OpenSCAD-kode uden markdown eller forklaring. Brug KUN basale primitiver: cube, cylinder, sphere, linear_extrude, union, difference, hull, translate, rotate. Brug KUN engelske bogstaver (a-z, 0-9, _) i variabler og moduler â€” ALDRIG ae/oe/aa. Definer alle maal i mm oeverst med Customizer-kommentarer, f.eks. width = 60.0; // [10:1:250] og saet $fn=32; oeverst. " + dfm_rules
+    user_msg = f"[{req.input_type.upper()}] {mode_hint}{req.prompt}" + (f"\n\nOpdater denne kode:\n{req.scad_code}" if req.scad_code.strip() else "")
     async with httpx.AsyncClient(timeout=35) as client:
         r = await client.post(GROQ_URL, headers={"Authorization": f"Bearer {GROQ_API_KEY}"}, json={"model": "openai/gpt-oss-120b", "temperature": 0.2, "messages": [{"role": "system", "content": sys_prompt}, {"role": "user", "content": user_msg}]})
         if r.status_code != 200:
             raise HTTPException(status_code=502, detail=f"Groq fejl: {r.text}")
         scad = clean_scad(r.json()["choices"][0]["message"]["content"])
-    scad = clean_scad(scad)
     try:
         return run_openscad(scad, req.mode, req.dfm_method)
     except HTTPException as e:
@@ -194,7 +223,7 @@ async def generate(req: GenerateReq, request: Request):
         try:
             return run_openscad(healed, req.mode, req.dfm_method)
         except HTTPException as e2:
-            healed2 = await auto_heal_scad(healed, str(e2.detail))
+            healed2 = clean_scad(await auto_heal_scad(healed, str(e2.detail)))
             return run_openscad(healed2, req.mode, req.dfm_method)
 
 @app.post("/api/sketch")
@@ -213,7 +242,6 @@ async def generate_sketch(request: Request, file: UploadFile = File(...), prompt
         if r.status_code != 200:
             raise HTTPException(status_code=502, detail=f"Vision fejl: {r.text}")
         scad = clean_scad(r.json()["choices"][0]["message"]["content"])
-    scad = clean_scad(scad)
     return run_openscad(scad, mode, dfm_method)
 
 @app.post("/api/render")
@@ -240,11 +268,6 @@ def index(request: Request):
 def get_css():
     return FileResponse("/opt/openscad-cad/style.css", media_type="text/css")
 
-class CaeReq(BaseModel):
-    job_id: str
-    load_kg: float = 5.0
-    material: str = "PLA"
-
 @app.post("/api/cae")
 def run_cae(req: CaeReq, request: Request):
     check_auth(request)
@@ -253,14 +276,24 @@ def run_cae(req: CaeReq, request: Request):
     stl = OUT_DIR / f"{req.job_id}.stl"
     if not stl.exists():
         raise HTTPException(status_code=404, detail="Generer en 3D STL-model foerst")
-    return analyze_stl(str(stl), req.load_kg, req.material)
+    return analyze_stl(str(stl), req.load_kg, req.material, req.dfm_method)
 
-class ReinforceReq(BaseModel):
-    scad_code: str
-    load_kg: float = 5.0
-    max_mpa: float = 70.0
-    fos: float = 0.7
-    dfm_method: str = "fdm"
+@app.post("/api/review")
+def save_review(req: ReviewReq, request: Request):
+    check_auth(request)
+    if req.disposition not in ("accepted", "rejected", "modified"):
+        raise HTTPException(status_code=400, detail="Ugyldig disposition")
+    entry = {
+        "timestamp": datetime.now(timezone.utc).isoformat(),
+        "job_id": req.job_id,
+        "geometry_hash": req.geometry_hash,
+        "rule_id": req.rule_id,
+        "disposition": req.disposition,
+        "note": req.note
+    }
+    with open(AUDIT_LOG, "a", encoding="utf-8") as f:
+        f.write(json.dumps(entry, ensure_ascii=False) + "\n")
+    return {"ok": True, "logged": entry}
 
 @app.post("/api/reinforce")
 async def reinforce_part(req: ReinforceReq, request: Request):
@@ -282,17 +315,13 @@ async def reinforce_part(req: ReinforceReq, request: Request):
         if r.status_code != 200:
             raise HTTPException(status_code=500, detail=f"Groq fejl: {r.text}")
         scad = clean_scad(r.json()["choices"][0]["message"]["content"])
-    scad = clean_scad(scad)
     try:
-        return run_openscad(scad, "stl", req.dfm_method)
+        return run_openscad(scad, "3d", req.dfm_method)
     except HTTPException as e:
         healed = clean_scad(await auto_heal_scad(scad, str(e.detail)))
         try:
-            return run_openscad(healed, "stl", req.dfm_method)
-        except HTTPException as e2:
-            healed2 = await auto_heal_scad(healed, str(e2.detail))
-            try:
-                return run_openscad(healed2, "stl", req.dfm_method)
-            except HTTPException:
-                fb = "$fn=32;\nwidth = 80; // [20:1:250]\nheight = 100; // [20:1:250]\ndepth = 45; // [15:1:200]\nwall = 7; // [2:0.5:20]\nrib_thick = 8; // [2:0.5:20]\nunion(){\n  cube([width,wall,height]);\n  cube([width,depth,wall]);\n  hull(){\n    translate([10,wall,0]) cube([rib_thick,1,height*0.7]);\n    translate([10,depth*0.8,0]) cube([rib_thick,1,wall]);\n  }\n  hull(){\n    translate([width-10-rib_thick,wall,0]) cube([rib_thick,1,height*0.7]);\n    translate([width-10-rib_thick,depth*0.8,0]) cube([rib_thick,1,wall]);\n  }\n}"
-                return run_openscad(fb, "stl", req.dfm_method)
+            return run_openscad(healed, "3d", req.dfm_method)
+        except HTTPException:
+            fb = "$fn=32;\nwidth = 80; // [20:1:250]\nheight = 100; // [20:1:250]\ndepth = 45; // [15:1:200]\nwall = 7; // [2:0.5:20]\nrib_thick = 8; // [2:0.5:20]\nunion(){\n  cube([width,wall,height]);\n  cube([width,depth,wall]);\n  hull(){\n    translate([10,wall,0]) cube([rib_thick,1,height*0.7]);\n    translate([10,depth*0.8,0]) cube([rib_thick,1,wall]);\n  }\n  hull(){\n    translate([width-10-rib_thick,wall,0]) cube([rib_thick,1,height*0.7]);\n    translate([width-10-rib_thick,depth*0.8,0]) cube([rib_thick,1,wall]);\n  }\n}"
+            return run_openscad(fb, "3d", req.dfm_method)
+
