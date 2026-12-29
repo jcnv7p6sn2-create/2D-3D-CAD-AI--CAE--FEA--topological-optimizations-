@@ -140,6 +140,12 @@ textarea.mono, input, select { background: #ffffff !important; color: #0f172a !i
     <div id="tab-sketch" class="panel">
       <div class="row">
         <input type="file" id="sketchFile" accept="image/*" capture="environment">
+        <textarea id="asciiGrid" rows="7" style="font-family:monospace;">##########
+#........#
+#..^^^^..#
+#..^^^^..#
+#........#
+##########</textarea>
         <button class="sec" style="width:90px" onclick="clearCanvas()">Ryd ark</button>
       </div>
       <canvas id="sketchCanvas" width="1024" height="1659"></canvas>
@@ -155,16 +161,7 @@ textarea.mono, input, select { background: #ffffff !important; color: #0f172a !i
     <div id="dfmBox">Klar. Vælg input og tryk Generér CAD.</div>
     <div id="findingsBox"></div>
     <div id="revActions" class="row" style="display:none"><button class="sec" style="font-size:.75rem;padding:6px" onclick="document.getElementById('sliders').style.display='flex'">1. Vis skydere</button><button class="sec" style="font-size:.75rem;padding:6px" onclick="runCAE()">2. Level A &amp; FEA</button><button class="sec" style="font-size:.75rem;padding:6px" onclick="runReinforce()">3. DFM-forstærk</button></div>
-    <div id="sliders" style="display:none"></div>
-    <textarea id="asciiGrid" class="mono" rows="6" placeholder="Pixelart/ASCII (op til 256x256): # = solid, ^ = ekstra højde, . = tom">##########
-#........#
-#..^^^^..#
-#..^^^^..#
-#........#
-##########</textarea>
-  
-    <div class="plc-box" id="plcLadder">
-      <div class="plc-title"><span>LADDER DEBUG CONSOLE &bull; LEVEL-D PLC</span><span id="plcStateTxt" style="color:#4ade80;">RUN [OK]</span></div>
+    <div id="sliders"></div>
       <div class="rung energized" id="rung1">L1 --[ API_OK ]--[ SCAD_OK ]--[/ FAULT ]----( SYS_READY )-- L2</div>
       <div class="rung" id="rung2">L1 --[ MODEL_OK ]--[ LVL_A_CHK ]----------( MESH_UNLOCK )-- L2</div>
       <div class="rung" id="rung3">L1 --[ STEP_A ]--[ STEP_B ]---------------( SUB_AI_TRIG )-- L2</div>
