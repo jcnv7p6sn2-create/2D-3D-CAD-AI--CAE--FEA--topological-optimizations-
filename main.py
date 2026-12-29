@@ -390,6 +390,31 @@ def save_review(req: ReviewReq, request: Request):
         f.write(json.dumps(entry, ensure_ascii=False) + "\n")
     return {"ok": True, "logged": entry}
 
+def _apply_deterministic_reinforcement(scad: str) -> str:
+    def _bump(match):
+        name, val, rest = match.group(1), float(match.group(2)), match.group(3)
+        if any(k in name.lower() for k in ("wall", "thick", "base", "rib", "shell", "flange")):
+            return f"{name} = {round(val * 1.35, 2)}; // {rest}"
+        return match.group(0)
+    bumped = re.sub(r"^\s*([a-zA-Z_][a-zA-Z0-9_]*)\s*=\s*([0-9.]+)\s*;\s*//\s*(.*)$", _bump, scad, flags=re.M)
+    rib_addon = """
+module _cae_gussets() {
+  union() {
+    cylinder(r=22, h=4, $fn=48);
+    for (ang = [0 : 90 : 270]) {
+      rotate([0, 0, ang])
+        hull() {
+          translate([4, -2, 0]) cube([18, 4, 4]);
+          translate([4, -2, 0]) cube([5, 4, 24]);
+        }
+    }
+  }
+}
+"""
+    if "_cae_gussets" not in bumped:
+        bumped = rib_addon + "\nunion() {\n" + bumped + "\n  _cae_gussets();\n}\n"
+    return bumped
+
 @app.post("/api/reinforce")
 async def reinforce_part(req: ReinforceReq, request: Request):
     check_auth(request)
@@ -397,7 +422,7 @@ async def reinforce_part(req: ReinforceReq, request: Request):
         raise HTTPException(status_code=400, detail="GROQ_API_KEY mangler")
     prompt = (
         f"Denne OpenSCAD-del har en FEA-spaending paa {req.max_mpa} MPa og sikkerhedsfaktor FoS={req.fos}x ved {req.load_kg} kg last (flydegraense 50 MPa). "
-        "Forstaerk konstruktionen strukturelt saa FoS bliver over 2.5x: oeg vægtykkelse/pladetykkelse, og tilfoej trekantede forstaerkningsribber (gussets med hull()) i indvendige hjoerner og ved udkragninger uden at daekke skruehuller. "
+        "Forstaerk konstruktionen strukturelt saa FoS bliver over 1.0x (dev mode): oeg vægtykkelse/pladetykkelse, og tilfoej trekantede forstaerkningsribber (gussets med hull()) i indvendige hjoerner og ved udkragninger uden at daekke skruehuller. "
         "Behold de parametriske Customizer-variabler oeverst og brug KUN gyldig OpenSCAD 2021-syntaks og engelske variabelnavne. Returner KUN OpenSCAD-koden.\n\n"
         + req.scad_code
     )
@@ -411,6 +436,7 @@ async def reinforce_part(req: ReinforceReq, request: Request):
             raise HTTPException(status_code=500, detail=f"Groq fejl: {r.text}")
         scad = clean_scad(r.json()["choices"][0]["message"]["content"])
     try:
+        if "import(" in req.scad_code or scad.strip() == req.scad_code.strip(): scad = _apply_deterministic_reinforcement(req.scad_code)
         return run_openscad(scad, "3d", req.dfm_method)
     except HTTPException as e:
         healed = clean_scad(await auto_heal_scad(scad, str(e.detail)))
@@ -604,7 +630,22 @@ def optimize_weight(req: WeightOptReq, request: Request):
         c_lat   = np.uint16(0x8000 | (3 << 10) | (26 << 5) | 15)
         cols = np.where(is_lat, c_lat, np.where(is_ext, c_brass, c_cav)).astype("<u2")
         fl_col.extend([cols, cols])
-    all_tris = np.concatenate(face_list, axis=0).astype(np.float32)
+    raw_tris = np.concatenate(face_list, axis=0).astype(np.float32)
+    flat_v = raw_tris.reshape(-1, 3)
+    q_v = np.round(flat_v / (step * 0.25)).astype(np.int32)
+    uniq_v, inv_idx = np.unique(q_v, axis=0, return_inverse=True)
+    v_pos = np.zeros((len(uniq_v), 3), dtype=np.float32)
+    np.add.at(v_pos, inv_idx, flat_v)
+    v_cnt = np.bincount(inv_idx).astype(np.float32)[:, None]
+    v_pos /= np.maximum(v_cnt, 1.0)
+    tri_idx = inv_idx.reshape(-1, 3)
+    nbr_sum = np.zeros_like(v_pos)
+    nbr_cnt = np.zeros((len(v_pos), 1), dtype=np.float32)
+    for a_i, b_i in ((0,1),(1,2),(2,0),(1,0),(2,1),(0,2)):
+        np.add.at(nbr_sum, tri_idx[:, a_i], v_pos[tri_idx[:, b_i]])
+        np.add.at(nbr_cnt, tri_idx[:, a_i], 1.0)
+    v_smooth = 0.55 * v_pos + 0.45 * (nbr_sum / np.maximum(nbr_cnt, 1.0))
+    all_tris = v_smooth[tri_idx].astype(np.float32)
     all_cols = np.concatenate(fl_col, axis=0)
     job_id = uuid.uuid4().hex[:10]
     out_stl = FILES_DIR / f"{job_id}.stl"

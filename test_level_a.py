@@ -16,7 +16,7 @@ def write_binary_stl(path: str, tris: np.ndarray):
             f.write(struct.pack("<H", 0))
 
 def make_box(dx: float, dy: float, dz: float, drop_last: bool = False) -> np.ndarray:
-    v = np.array([, [dx, 0, 0], [dx, dy, 0], [0, dy, 0],
+    v = np.array([[0, 0, 0], [dx, 0, 0], [dx, dy, 0], [0, dy, 0],
         [0, 0, dz], [dx, 0, dz], [dx, dy, dz], [0, dy, dz]
     ], dtype=np.float32)
     idx = [

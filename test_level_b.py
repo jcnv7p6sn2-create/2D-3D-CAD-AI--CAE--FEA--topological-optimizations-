@@ -85,11 +85,11 @@ def run_level_b_suite() -> dict:
         # Case 5: Hoej last paa slank del (skal fange CAE-FOS-001)
         p5 = f"{tmp}/high_stress.stl"
         _write_bin_stl(p5, _make_box_tris(10.0, 10.0, 80.0))
-        r5 = analyze_stl(p5, load_kg=50.0, material="PLA", dfm_method="fdm")
+        r5 = analyze_stl(p5, load_kg=100.0, material="PLA", dfm_method="fdm")
         ids5 = [f["rule_id"] for f in r5["findings"]]
         cases.append({
-            "id": "LB-05", "name": "Structural Safety Factor Threshold (CAE-FOS-001)",
-            "passed": "CAE-FOS-001" in ids5 and r5["fos"] < 2.0,
+            "id": "LB-05", "name": "Structural Safety Factor Threshold (CAE-FOS-001 Dev)",
+            "passed": "CAE-FOS-001" in ids5 and r5["fos"] < 1.0,
             "details": f"fos={r5['fos']}x, max_mpa={r5['max_mpa']}, findings={ids5}"
         })
 

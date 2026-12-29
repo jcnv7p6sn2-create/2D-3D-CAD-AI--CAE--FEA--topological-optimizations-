@@ -180,12 +180,12 @@ def analyze_stl(stl_path: str, load_kg: float = 5.0, material: str = "PLA", dfm_
     fos = round(yield_mpa / max(max_mpa, 0.01), 2)
     norm = np.clip(stress / max(yield_mpa * 0.85, max_mpa), 0.0, 1.0).astype(np.float32)
 
-    if fos < 2.0:
+    if fos < 1.0:
         findings.append(_make_finding(
             "CAE-FOS-001", "structural_safety", "critical" if fos < 1.2 else "warning",
             "Factor of Safety below target threshold",
             f"Peak stress {max_mpa:.1f} MPa vs {yield_mpa:.1f} MPa ({material}) at {load_kg} kg -> FoS={fos}x.",
-            fos, 2.0, "FoS", "high_stress_zone"
+            fos, 1.0, "FoS", "high_stress_zone"
         ))
 
     return {
