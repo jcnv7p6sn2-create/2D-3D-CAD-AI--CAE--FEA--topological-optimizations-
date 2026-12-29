@@ -18,6 +18,17 @@ GROQ_URL = "https://api.groq.com/openai/v1/chat/completions"
 app = FastAPI(title="3D-DFM CAD/CAE AI")
 FILES_DIR = Path("/opt/openscad-cad/renders")
 FILES_DIR.mkdir(parents=True, exist_ok=True)
+
+def cleanup_old_renders(max_age_sec: int = 7200):
+    import time
+    now = time.time()
+    for p in FILES_DIR.iterdir():
+        try:
+            if p.is_file() and (now - p.stat().st_mtime) > max_age_sec:
+                p.unlink()
+        except Exception:
+            pass
+
 AUDIT_LOG = Path("/opt/openscad-cad/audit_reviews.jsonl")
 
 def make_token() -> str:
@@ -204,7 +215,7 @@ async def generate(req: GenerateReq, request: Request):
     if not GROQ_API_KEY or GROQ_API_KEY.startswith("INDSAET"):
         raise HTTPException(status_code=500, detail="GROQ_API_KEY mangler i /opt/openscad-cad/.env")
     dfm_rules = {
-        "fdm": "FDM 3D-print: min. 1.6 mm vaegtykkelse, +0.2 mm hultolerance, maks. 45 graders overhaeng.",
+        "fdm": "FDM 3D-print: min. 1.6 mm vægtykkelse, +0.2 mm hultolerance, maks. 45 graders overhaeng.",
         "laser": "2D Laserskaering: brug KUN 2D primitiver (square, circle, polygon, difference, union).",
         "cnc": "CNC-fraesning: brug min. 3 mm indvendig hjoerneradius og ingen underskaeringer."
     }.get(req.dfm_method, "")
@@ -262,8 +273,8 @@ async def reverse_engineer(
             scad_path = FILES_DIR / f"{job_id}.scad"
             scad_path.write_text(scad, encoding="utf-8")
             notes = [
-                f"Ægte STL indlæst 1:1 ({sz[0]} ? {sz[1]} ? {sz[2]} mm, {info.get('vol_cm3', 0)} cm?)",
-                f"Min. v?g: {info.get('min_wall_mm', 0)} mm | Vandtæt: {'Ja' if info.get('is_watertight') else 'Nej'}"
+                f"Ægte STL indlæst 1:1 ({sz[0]} × {sz[1]} × {sz[2]} mm, {info.get('vol_cm3', 0)} cm³)",
+                f"Min. væg: {info.get('min_wall_mm', 0)} mm | Vandtæt: {'Ja' if info.get('is_watertight') else 'Nej'}"
             ]
             return {
                 "job_id": job_id, "ext": "stl",
@@ -346,7 +357,7 @@ def run_cae(req: CaeReq, request: Request):
         raise HTTPException(status_code=400, detail="Ugyldigt job_id")
     stl = FILES_DIR / f"{req.job_id}.stl"
     if not stl.exists():
-        raise HTTPException(status_code=404, detail="Generer en 3D STL-model foerst")
+        raise HTTPException(status_code=404, detail="Generer en 3D STL-model først")
     return analyze_stl(str(stl), req.load_kg, req.material, req.dfm_method)
 
 @app.post("/api/review")
@@ -373,7 +384,7 @@ async def reinforce_part(req: ReinforceReq, request: Request):
         raise HTTPException(status_code=400, detail="GROQ_API_KEY mangler")
     prompt = (
         f"Denne OpenSCAD-del har en FEA-spaending paa {req.max_mpa} MPa og sikkerhedsfaktor FoS={req.fos}x ved {req.load_kg} kg last (flydegraense 50 MPa). "
-        "Forstaerk konstruktionen strukturelt saa FoS bliver over 2.5x: oeg vaegtykkelse/pladetykkelse, og tilfoej trekantede forstaerkningsribber (gussets med hull()) i indvendige hjoerner og ved udkragninger uden at daekke skruehuller. "
+        "Forstaerk konstruktionen strukturelt saa FoS bliver over 2.5x: oeg vægtykkelse/pladetykkelse, og tilfoej trekantede forstaerkningsribber (gussets med hull()) i indvendige hjoerner og ved udkragninger uden at daekke skruehuller. "
         "Behold de parametriske Customizer-variabler oeverst og brug KUN gyldig OpenSCAD 2021-syntaks og engelske variabelnavne. Returner KUN OpenSCAD-koden.\n\n"
         + req.scad_code
     )
@@ -403,6 +414,7 @@ class WeightOptReq(BaseModel):
     wall_mm: float = 0.8
     shell_mm: float = 1.5
     min_room_pct: float = 10.0
+    resolution: int = 64
     dfm_method: str = "dmls_brass"
 
 @app.post("/api/optimize-weight")
@@ -412,9 +424,11 @@ def optimize_weight(req: WeightOptReq, request: Request):
     import numpy as np
     if not re.match(r"^[a-f0-9]{10}$", req.job_id):
         raise HTTPException(status_code=400, detail="Ugyldigt job_id")
-    src_stl = FILES_DIR / f"{req.job_id}.stl"
+    cleanup_old_renders()
+    base_stl = FILES_DIR / f"{req.job_id}_base.stl"
+    src_stl = base_stl if base_stl.exists() else (FILES_DIR / f"{req.job_id}.stl")
     if not src_stl.exists():
-        raise HTTPException(status_code=404, detail="Generer eller upload en 3D-model foerst")
+        raise HTTPException(status_code=404, detail="Generér eller upload en 3D-model først")
 
     info_before = analyze_stl(str(src_stl), load_kg=5.0, material="BRASS", dfm_method="dmls_brass")
     tris = load_stl_tris(str(src_stl))
@@ -427,7 +441,7 @@ def optimize_weight(req: WeightOptReq, request: Request):
     if float(np.min(span)) < 4.5:
         raise HTTPException(status_code=400, detail=f"Emnet er for tyndt ({info_before['min_wall_mm']} mm) til 1,5 mm skal + gitter.")
 
-    res_n = 72
+    res_n = max(28, min(96, int(req.resolution)))
     step = float(np.max(span)) / res_n
     pad = step * 2.0
     xs = np.arange(bmin[0] - pad, bmax[0] + pad, step, dtype=np.float32)
@@ -577,6 +591,7 @@ def optimize_weight(req: WeightOptReq, request: Request):
     all_cols = np.concatenate(fl_col, axis=0)
     job_id = uuid.uuid4().hex[:10]
     out_stl = FILES_DIR / f"{job_id}.stl"
+    (FILES_DIR / f"{job_id}_base.stl").write_bytes(src_stl.read_bytes())
     scad_file = FILES_DIR / f"{job_id}.scad"
 
     n_t = len(all_tris)
@@ -591,7 +606,7 @@ def optimize_weight(req: WeightOptReq, request: Request):
     buf.extend(rec.tobytes())
     out_stl.write_bytes(bytes(buf))
 
-    opt_scad = f"""// Vaegtoptimeret til DMLS Messing (3D Gyroid-kerne + 2 draenhuller)
+    opt_scad = f"""// Vægtoptimeret til DMLS Messing (3D Gyroid-kerne + 2 drænhuller)
 scale_x = 1.00; // [0.50:0.01:2.00]
 scale_y = 1.00; // [0.50:0.01:2.00]
 scale_z = 1.00; // [0.50:0.01:2.00]
@@ -604,9 +619,9 @@ scale([scale_x, scale_y, scale_z])
     saved_g = round(info_before["mass_g"] - info_after["mass_g"], 1)
     saved_pct = round((saved_g / max(info_before["mass_g"], 0.1)) * 100, 1)
     notes = [
-        f"Messing (DMLS): Vaegt reduceret fra {info_before['mass_g']} g til {info_after['mass_g']} g (-{saved_g} g / -{saved_pct}%)",
-        f"DMLS Messing: {len(room_centers)} gitterrum (>={req.min_room_pct}% vol), 1,5 mm skal, selvb?rende 3D Gyroid-kerne (>=0,8 mm) og 2 bund-drænhuller (? 4,5 mm).",
-        f"Mesh klar: {round(out_stl.stat().st_size / 1024, 1)} KB STL | Min. v?g: {info_after['min_wall_mm']} mm | Vandtæt: {'Ja' if info_after['is_watertight'] else 'NEJ'}"
+        f"Messing (DMLS): Vægt reduceret fra {info_before['mass_g']} g til {info_after['mass_g']} g (-{saved_g} g / -{saved_pct}%)",
+        f"DMLS Messing: {len(room_centers)} gitterrum (>={req.min_room_pct}% vol), 1,5 mm skal, selvbærende 3D Gyroid-kerne (>=0,8 mm) og 2 bund-drænhuller (Ø 4,5 mm).",
+        f"Mesh klar: {round(out_stl.stat().st_size / 1024, 1)} KB STL | Min. væg: {info_after['min_wall_mm']} mm | Vandtæt: {'Ja' if info_after['is_watertight'] else 'NEJ'}"
     ]
     return {
         "job_id": job_id, "ext": "stl", "scad_code": opt_scad,
@@ -621,6 +636,7 @@ scale([scale_x, scale_y, scale_z])
 
 class FillSolidReq(BaseModel):
     job_id: str
+    resolution: int = 64
     dfm_method: str = "dmls_brass"
 
 @app.post("/api/fill-solid")
@@ -634,7 +650,7 @@ def fill_solid(req: FillSolidReq, request: Request):
     pts = tris.reshape(-1, 3)
     bmin, bmax = pts.min(axis=0), pts.max(axis=0)
     span = bmax - bmin
-    step = float(np.max(span)) / 64.0
+    step = float(np.max(span)) / float(max(28, min(96, int(req.resolution))))
     xs = np.arange(bmin[0]-step*2, bmax[0]+step*2, step, dtype=np.float32)
     ys = np.arange(bmin[1]-step*2, bmax[1]+step*2, step, dtype=np.float32)
     zs = np.arange(bmin[2]-step*2, bmax[2]+step*2, step, dtype=np.float32)
@@ -690,4 +706,4 @@ def fill_solid(req: FillSolidReq, request: Request):
     scad = f'// Massivt udfyldt emne\nscale_x = 1.00; // [0.50:0.01:2.00]\nscale_y = 1.00; // [0.50:0.01:2.00]\nscale_z = 1.00; // [0.50:0.01:2.00]\nscale([scale_x, scale_y, scale_z]) import("{jid}.stl", convexity=10);\n'
     (FILES_DIR / f"{jid}.scad").write_text(scad, encoding="utf-8")
     vol_cm3 = round((float(np.sum(solid))*(step**3))/1000.0, 2)
-    return {"job_id": jid, "ext": "stl", "scad_code": scad, "scad_url": f"/files/{jid}.scad", "model_url": f"/files/{jid}.stl", "params": extract_params(scad), "dfm_notes": [f"Fyldt massivt: Alle indre hulrum lukket ({vol_cm3} cm? | {round(vol_cm3*8.5,1)} g i messing). Klar til vægtoptimering!"], "validation": {"schema_version":"1.0.0","geometry_hash":jid,"is_watertight":True,"min_wall_mm":round(float(np.min(span)),1),"findings":[]}}
+    return {"job_id": jid, "ext": "stl", "scad_code": scad, "scad_url": f"/files/{jid}.scad", "model_url": f"/files/{jid}.stl", "params": extract_params(scad), "dfm_notes": [f"Fyldt massivt: Alle indre hulrum lukket ({vol_cm3} cm³ | {round(vol_cm3*8.5,1)} g i messing). Klar til vægtoptimering!"], "validation": {"schema_version":"1.0.0","geometry_hash":jid,"is_watertight":True,"min_wall_mm":round(float(np.min(span)),1),"findings":[]}}

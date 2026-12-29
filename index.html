@@ -130,7 +130,9 @@
       <button onclick="connectSpaceMouse()">3D-mus (WebHID)</button><button id="caeBtn" onclick="runCAE()" style="background:#b91c1c">CAE: Spænding (FEA)</button><button id="reinfBtn" onclick="runReinforce()" style="background:#059669">Auto-forstærk (FoS &gt; 2.5)</button>
       <button id="btnFillSolid" onclick="window.runFillSolid()">Fyld massiv (Solid)</button>
       <button id="btnOptWeight" onclick="window.runOptWeight()">Optimer for vægt (Messing)</button>
-      <label style="display:inline-flex;align-items:center;gap:4px;font-size:12px;color:#0f172a;background:#fff;padding:4px 8px;border-radius:4px;border:1px solid #94a3b8;">Min. rum: <input id="minRoomSlider" type="range" min="1" max="95" value="85" style="width:65px;accent-color:#b45309;" oninput="document.getElementById('minRoomVal').textContent=this.value+'%'"><span id="minRoomVal">85%</span></label>
+      <label style="display:inline-flex;align-items:center;gap:4px;font-size:12px;color:#0f172a;background:#fff;padding:4px 8px;border-radius:4px;border:1px solid #94a3b8;">Min. rum: <input id="minRoomSlider" type="range" min="1" max="95" value="85" style="width:65px;accent-color:#b45309;" oninput="document.getElementById('minRoomVal').textContent=this.value+'%'" onchange="if(window._isBrassOptimized) window.runOptWeight()"><span id="minRoomVal">85%</span></label>
+      <label style="display:inline-flex;align-items:center;gap:4px;font-size:12px;color:#0f172a;background:#fff;padding:4px 8px;border-radius:4px;border:1px solid #94a3b8;">Opløsning: <input id="meshResSlider" type="range" min="32" max="92" step="4" value="64" style="width:65px;accent-color:#1d4ed8;" oninput="document.getElementById('meshResVal').textContent=this.value" onchange="if(window._isBrassOptimized) window.runOptWeight()"><span id="meshResVal">64</span></label>
+      <button id="btnResetOrig" onclick="window.restoreOriginalModel()" style="display:none;background:#475569 !important;color:#fff !important;border-color:#334155 !important;">Gendan original</button>
       <div style="position:relative;display:inline-block;" onmouseenter="document.getElementById('sliceMenu').style.display='block'" onmouseleave="document.getElementById('sliceMenu').style.display='none'">
         <button id="btnSlice" onclick="window.runToggleSlice()">Snit: Fra</button>
         <div id="sliceMenu" style="display:none;position:absolute;top:100%;left:0;z-index:999;background:#f8fafc;border:1px solid #94a3b8;border-radius:6px;padding:10px;min-width:210px;box-shadow:0 8px 20px rgba(15,23,42,0.18);color:#0f172a;font-size:12px;">
@@ -534,7 +536,36 @@ function getJid() {
   return m ? m[1] : null;
 }
 
+
+window._isBrassOptimized = false;
+window._origModelSnap = null;
+
+window.restoreOriginalModel = () => {
+  if (!window._origModelSnap) return;
+  window._isBrassOptimized = false;
+  const b = document.getElementById('btnResetOrig');
+  if (b) b.style.display = 'none';
+  updateMeta(window._origModelSnap, false);
+};
+
+document.addEventListener('keydown', (e) => {
+  const tag = (e.target && e.target.tagName) || '';
+  if (e.ctrlKey && e.key === 'Enter' && tag === 'TEXTAREA') {
+    e.preventDefault();
+    document.getElementById('btnRender')?.click();
+  } else if (!e.ctrlKey && !e.metaKey && !e.altKey && e.key.toLowerCase() === 's' && tag !== 'INPUT' && tag !== 'TEXTAREA') {
+    e.preventDefault();
+    window.runToggleSlice?.();
+  }
+});
+
 function updateMeta(d, isBrass) {
+  if (isBrass) {
+    window._isBrassOptimized = true;
+    const rb = document.getElementById('btnResetOrig'); if (rb) rb.style.display = 'inline-block';
+  } else if (!window._isBrassOptimized) {
+    window._origModelSnap = d;
+  }
   const a = document.querySelector('.dlbar a[href$=".stl"]'); if (a) a.href = d.model_url;
   const sa = document.querySelector('.dlbar a[href$=".scad"]'); if (sa) sa.href = d.scad_url;
   const ta = document.querySelector('textarea.mono'); if (ta && d.scad_code) ta.value = d.scad_code;
@@ -548,7 +579,7 @@ window.runFillSolid = async () => {
   const b = document.getElementById('btnFillSolid'), t0 = b.textContent;
   b.textContent = 'Fylder...'; b.disabled = true;
   try {
-    const r = await fetch('/api/fill-solid', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ job_id: jid }) });
+    const r = await fetch('/api/fill-solid', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ job_id: jid, resolution: parseInt(document.getElementById('meshResSlider')?.value || '64') }) });
     const raw = await r.text(); let d; try { d = JSON.parse(raw); } catch { throw new Error('Serverfejl ' + r.status); }
     if (!r.ok) throw new Error(d.detail || 'Fejl');
     updateMeta(d, false);
