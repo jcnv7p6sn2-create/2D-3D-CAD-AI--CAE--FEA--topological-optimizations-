@@ -235,11 +235,16 @@ async def generate(req: GenerateReq, request: Request):
     mode_hint = "VIGTIGT: Output er 2D (.SVG) â€” brug KUN 2D-primitiver (square, circle, polygon, text, difference, union). " if req.mode == "2d" else ""
     sys_prompt = "Du er OpenSCAD-generator (2021.01). Foelg brugerens beskrivelse NOEJAGTIGT (hvis brugeren beder om et groft/simpelt udkast, brug faa primitiver og lavt $fn=8; ellers $fn=24). Brug KUN gyldig OpenSCAD-kode uden markdown, engelske variabelnavne uden dubletter med Customizer-kommentarer oeverst og hold koden kort og hurtig. " + dfm_rules
     user_msg = f"[{req.input_type.upper()}] {mode_hint}{req.prompt}" + (f"\n\nOpdater denne kode:\n{req.scad_code}" if req.scad_code.strip() else "")
-    async with httpx.AsyncClient(timeout=35) as client:
-        r = await client.post(GROQ_URL, headers={"Authorization": f"Bearer {GROQ_API_KEY}"}, json={"model": "openai/gpt-oss-120b", "temperature": 0.2, "messages": [{"role": "system", "content": sys_prompt}, {"role": "user", "content": user_msg}]})
-        if r.status_code != 200:
-            raise HTTPException(status_code=502, detail=f"Groq fejl: {r.text}")
-        scad = clean_scad(r.json()["choices"][0]["message"]["content"])
+    try:
+        async with httpx.AsyncClient(timeout=35) as client:
+            r = await client.post(GROQ_URL, headers={"Authorization": f"Bearer {GROQ_API_KEY}"}, json={"model": "openai/gpt-oss-120b", "temperature": 0.2, "messages": [{"role": "system", "content": sys_prompt}, {"role": "user", "content": user_msg}]})
+            if r.status_code != 200:
+                raise HTTPException(status_code=502, detail=f"Groq API fejl ({r.status_code}): {r.text[:200]}")
+            scad = clean_scad(r.json()["choices"][0]["message"]["content"])
+    except HTTPException:
+        raise
+    except Exception as ex:
+        raise HTTPException(status_code=502, detail=f"Forbindelsesfejl mod Groq AI: {ex}")
     try:
         return run_openscad(scad, req.mode, req.dfm_method)
     except HTTPException as e:
