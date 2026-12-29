@@ -64,6 +64,7 @@
         <option value="laser">DFM: Laserskæring (2D)</option>
         <option value="cnc">DFM: CNC-fræsning</option>
       </select>
+      <input type="file" id="revFilesTop" accept=".stl,image/*" multiple style="display:none" title="Upload .STL og/eller op til 3 fotos">
       <select id="mode">
         <option value="3d">Output: 3D (.STL)</option>
         <option value="2d">Output: 2D (.SVG)</option>
@@ -158,7 +159,7 @@ window.setTab = (name, el) => {
   currentTab = name;
   document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
   document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
-  el.classList.add('active'); document.getElementById('tab-' + name).classList.add('active');
+  el.classList.add('active'); document.getElementById('tab-' + name).classList.add('active'); document.getElementById('mode').style.display = name==='reverse' ? 'none' : 'block'; document.getElementById('revFilesTop').style.display = name==='reverse' ? 'block' : 'none';
 };
 
 const cvs = document.getElementById('sketchCanvas'), ctx = cvs.getContext('2d');
@@ -282,7 +283,7 @@ window.runGenerate = async () => {
       fd.append('cal_hole', document.getElementById('revHole').value);
       fd.append('prompt', document.getElementById('promptReverse').value);
       fd.append('dfm_method', dfm_method); fd.append('mode', mode);
-      const rf = document.getElementById('revFiles');
+      const rf = document.getElementById('revFilesTop');
       for (let i = 0; i < Math.min(rf.files.length, 3); i++) fd.append('files', rf.files.item(i));
       const r = await fetch('/api/reverse', {method:'POST', body:fd}), d = await r.json();
       if (!r.ok) throw new Error(d.detail || 'Reverse-fejl');
