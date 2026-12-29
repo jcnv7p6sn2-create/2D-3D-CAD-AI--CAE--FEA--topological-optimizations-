@@ -120,6 +120,7 @@
       <button onclick="connectSpaceMouse()">3D-mus (WebHID)</button>
       <button id="caeBtn" onclick="runCAE()" style="background:#b91c1c">CAE: Spaending (FEA)</button>
       <button id="reinfBtn" onclick="runReinforce()" style="background:#059669">Auto-forstaerk (FoS &gt; 2.5)</button>
+      <button onclick="hardReload()" style="background:#475569;border-color:#64748b" title="T?m lokal cache og genindl?s seneste kode">Ryd cache (Dev)</button>
     </div>
     <div id="viewer"></div>
     <div id="svgView"></div>
@@ -331,6 +332,16 @@ window.runReinforce = async () => {
     showResult(data);
     box.innerHTML = '<strong>AI Auto-forstaerkning gennemfoert!</strong><br>' + data.dfm_notes.join('<br>') + '<br>Klik nu <b>CAE: Spaending (FEA)</b> for at verificere den nye FoS.';
   } catch (err) { box.textContent = 'Netvaerksfejl ved Auto-forstaerk: ' + err.message; }
+};
+
+window.hardReload = async () => {
+  if ('caches' in window) {
+    const keys = await caches.keys();
+    await Promise.all(keys.map(k => caches.delete(k)));
+  }
+  const url = new URL(location.href);
+  url.searchParams.set('nocache', Date.now());
+  location.replace(url.toString());
 };
 
 (function animate(){ requestAnimationFrame(animate); controls.update(); renderer.render(scene, camera); })();

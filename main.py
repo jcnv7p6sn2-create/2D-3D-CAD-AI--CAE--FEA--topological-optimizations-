@@ -311,7 +311,7 @@ def get_file(filename: str, request: Request):
 @app.get("/", response_class=HTMLResponse)
 def index(request: Request):
     ok = hmac.compare_digest(request.cookies.get("cad_session", ""), make_token())
-    return HTMLResponse(Path("/opt/openscad-cad/index.html").read_text(encoding="utf-8").replace("__LOGGED_IN__", "true" if ok else "false"))
+    return HTMLResponse(Path("/opt/openscad-cad/index.html").read_text(encoding="utf-8").replace("__LOGGED_IN__", "true" if ok else "false"), headers={"Cache-Control": "no-store, no-cache, must-revalidate, max-age=0"})
 
 @app.get("/style.css")
 def get_css():
