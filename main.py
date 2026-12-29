@@ -1029,3 +1029,41 @@ def api_clear_cache(request: Request):
         except Exception:
             pass
     return {"ok": True, "removed_files": removed}
+
+@app.get("/api/benchmark-speed")
+async def api_benchmark_speed(request: Request):
+    check_auth(request)
+    import time, tempfile
+    import numpy as np
+    t0 = time.perf_counter()
+    # 1. Maal OpenSCAD CLI hastighed
+    with tempfile.TemporaryDirectory() as tmp:
+        scad_p = Path(tmp) / "bench.scad"
+        stl_p = Path(tmp) / "bench.stl"
+        scad_p.write_text("cube([10,10,10]);", encoding="utf-8")
+        subprocess.run(["openscad", "-o", str(stl_p), str(scad_p)], capture_output=True, timeout=10)
+    t_oscad = round((time.perf_counter() - t0) * 1000, 1)
+
+    # 2. Maal NumPy CAE / Voxel hastighed
+    t1 = time.perf_counter()
+    arr = np.random.rand(48, 48, 48).astype(np.float32)
+    _ = float(np.sum(np.sin(arr) * np.cos(arr)))
+    t_numpy = round((time.perf_counter() - t1) * 1000, 1)
+
+    # 3. Maal Groq API ping via Connection Pool
+    t2 = time.perf_counter()
+    groq_ok = False
+    try:
+        r = await HTTP_CLIENT.get("https://groq.com", headers={"Authorization": f"Bearer {GROQ_API_KEY}"})
+        groq_ok = (r.status_code == 200)
+    except Exception:
+        pass
+    t_groq = round((time.perf_counter() - t2) * 1000, 1)
+
+    return {
+        "openscad_ms": t_oscad,
+        "numpy_ms": t_numpy,
+        "groq_ping_ms": t_groq,
+        "groq_ok": groq_ok,
+        "pooled": True
+    }

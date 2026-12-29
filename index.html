@@ -140,19 +140,18 @@ textarea.mono, input, select { background: #ffffff !important; color: #0f172a !i
     <div id="tab-sketch" class="panel">
       <div class="row">
         <input type="file" id="sketchFile" accept="image/*" capture="environment">
-        <textarea id="asciiGrid" rows="7" style="font-family:monospace;">##########
-#........#
-#..^^^^..#
-#..^^^^..#
-#........#
-##########</textarea>
         <button class="sec" style="width:90px" onclick="clearCanvas()">Ryd ark</button>
       </div>
       <canvas id="sketchCanvas" width="1024" height="1659"></canvas>
       <input id="promptSketch" placeholder="Noter/mål i mm til skitsen (valgfri)...">
     </div>
     <div id="tab-ascii" class="panel">
-      
+      <textarea id="asciiGrid" class="mono" rows="6" placeholder="Pixelart/ASCII (op til 256x256): # = solid, ^ = ekstra højde, . = tom">##########
+#........#
+#..^^^^..#
+#..^^^^..#
+#........#
+##########</textarea>
     </div>
     <div class="row">
       <button onclick="runGenerate()">Generér CAD</button>
@@ -161,7 +160,11 @@ textarea.mono, input, select { background: #ffffff !important; color: #0f172a !i
     <div id="dfmBox">Klar. Vælg input og tryk Generér CAD.</div>
     <div id="findingsBox"></div>
     <div id="revActions" class="row" style="display:none"><button class="sec" style="font-size:.75rem;padding:6px" onclick="document.getElementById('sliders').style.display='flex'">1. Vis skydere</button><button class="sec" style="font-size:.75rem;padding:6px" onclick="runCAE()">2. Level A &amp; FEA</button><button class="sec" style="font-size:.75rem;padding:6px" onclick="runReinforce()">3. DFM-forstærk</button></div>
-    <div id="sliders"></div>
+    <div id="sliders" style="display:none"></div>
+    
+  
+    <div class="plc-box" id="plcLadder">
+      <div class="plc-title"><span>LADDER DEBUG CONSOLE &bull; LEVEL-D PLC</span><span id="plcStateTxt" style="color:#4ade80;">RUN [OK]</span></div>
       <div class="rung energized" id="rung1">L1 --[ API_OK ]--[ SCAD_OK ]--[/ FAULT ]----( SYS_READY )-- L2</div>
       <div class="rung" id="rung2">L1 --[ MODEL_OK ]--[ LVL_A_CHK ]----------( MESH_UNLOCK )-- L2</div>
       <div class="rung" id="rung3">L1 --[ STEP_A ]--[ STEP_B ]---------------( SUB_AI_TRIG )-- L2</div>
@@ -182,12 +185,15 @@ textarea.mono, input, select { background: #ffffff !important; color: #0f172a !i
       <button id="btnStartNew" type="button" onclick="window.startNewSession()" style="background:#dc2626 !important;color:#fff !important;border:none !important;padding:6px 6px;font-size:11px;">Start på ny</button>
       <button id="btnClearCache" type="button" onclick="window.clearCacheSoft()" style="padding:6px 6px;font-size:11px;">Ryd cache</button>
     </div>
-    <div style="margin-top:4px;">
+    <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;background:#e2e8f0;border:1px solid #94a3b8;border-radius:6px;padding:5px 8px;font-size:11px;color:#0f172a;">
+      <button id="btnBenchSpeed" type="button" onclick="window.runSpeedBenchmark()" style="width:auto;padding:4px 8px;font-size:11px;background:#0f172a !important;color:#fff !important;border:none !important;">Mål hastighed</button>
+      <span id="speedTelemetryTxt" style="font-family:Consolas,monospace;font-weight:600;color:#1e3a8a;">Pool: Klar | Tryk Mål</span>
+    </div>
+    <div style="margin-top:2px;">
       <div style="font-size:11px;font-weight:700;color:#475569;margin-bottom:3px;">OpenSCAD Kode (Parametrisk)</div>
       <textarea id="scadCode" class="mono" placeholder="// OpenSCAD-kode vises her..."></textarea>
     </div>
-  
-    </aside>
+  </aside>
   <main>
     <div class="hud">
       <button onclick="toggleCam()">Kamera: <span id="camLabel">Trackball 3D</span></button>
@@ -508,6 +514,22 @@ window.undoLastStep = () => {
   updateMeta(prev, false, true);
 };
 
+window.runSpeedBenchmark = async () => {
+  const b = document.getElementById('btnBenchSpeed'), txt = document.getElementById('speedTelemetryTxt');
+  if (b) b.disabled = true;
+  if (txt) txt.textContent = 'Måler CLI + NumPy + Pool...';
+  try {
+    const r = await fetch('/api/benchmark-speed');
+    const d = await r.json();
+    if (!r.ok) throw new Error(d.detail || 'Fejl');
+    if (txt) txt.textContent = 'SCAD: ' + d.openscad_ms + 'ms | NumPy: ' + d.numpy_ms + 'ms | Pool: ' + d.groq_ping_ms + 'ms';
+  } catch (e) {
+    if (txt) txt.textContent = 'Fejl: ' + e.message;
+  } finally {
+    if (b) b.disabled = false;
+  }
+};
+
 window.setWizardPath = (path) => {
   window._wizPath = path;
   document.getElementById('wTabA')?.classList.toggle('active', path === 'A');
@@ -690,7 +712,6 @@ window.runLevelBTest = async () => {
     alert('Level-B Validering: ' + d.passed + ' af ' + d.total + ' testcases bestået!\n\n' + lines.join('\n'));
   } catch (e) { b.textContent = t0; b.disabled = false; alert(e.message); }
 };
-
 window.runLevelCReport = () => {
   const jid = getJid(); if (!jid) return alert('Generér eller upload en 3D-model først.');
   const eng = prompt('Indtast ingeniørnavn / initialer til Level-C sign-off:', 'Mads Ryvang'); if (eng === null) return;
@@ -701,8 +722,7 @@ window.runLevelCReport = () => {
   return postJson('/api/level-c-report', { job_id: jid, engineer: eng, note: note }, 'btnLevelC', 'Genererer PDF...', d => {
     const win = window.open('', '_blank', 'width=900,height=1100');
     if (!win) return;
-    const doc = win.document;
-    doc.title = 'Level-C ' + jid;
+    const doc = win.document; doc.title = 'Level-C ' + jid;
     const st = doc.createElement('style');
     st.textContent = '@page{size:A4;margin:10mm;}body{font-family:Segoe UI,Arial,sans-serif;color:#0f172a;margin:16px 24px;line-height:1.35;}h1{color:#1d4ed8;border-bottom:2px solid #1d4ed8;padding-bottom:6px;margin:0;}table{width:100%;border-collapse:collapse;margin:12px 0;}th,td{border:1px solid #cbd5e1;padding:6px 9px;text-align:left;font-size:12px;}th{background:#f1f5f9;width:36%;}.badge{padding:4px 10px;background:#dcfce7;color:#166534;font-weight:700;border-radius:4px;font-size:12px;}@media print{.noprint{display:none;}}';
     doc.head.appendChild(st);
@@ -717,7 +737,7 @@ window.runLevelCReport = () => {
       iw.appendChild(im); doc.body.appendChild(iw);
     }
     const tbl = doc.createElement('table');
-    const rows = [
+    [
       ['Job-ID / Hash', d.job_id + ' / ' + d.geometry_hash],
       ['Ingeniør', d.engineer],
       ['Produktionsnote', d.engineering_note || '-'],
@@ -726,8 +746,7 @@ window.runLevelCReport = () => {
       ['Min. væg & Vandtæt', d.min_wall_mm + ' mm | ' + (d.is_watertight ? 'Ja' : 'Nej')],
       ['FEA Sikkerhed (FoS)', d.fea_summary.max_stress_mpa + ' MPa -> FoS = ' + d.fea_summary.safety_factor_fos + 'x'],
       ['Level-B Benchmarks', d.level_b_benchmark.passed + '/' + d.level_b_benchmark.total + ' bestået']
-    ];
-    rows.forEach(([k, v]) => {
+    ].forEach(([k, v]) => {
       const tr = doc.createElement('tr'), th = doc.createElement('th'), td = doc.createElement('td');
       th.textContent = k; td.textContent = v; tr.append(th, td); tbl.appendChild(tr);
     });
@@ -740,12 +759,10 @@ window.runLevelCReport = () => {
     setTimeout(() => win.print(), 400);
   });
 };
-
 window.clearCacheSoft = () => postJson('/api/clear-cache', {}, 'btnClearCache', 'Ryder...', d => {
   const db = document.getElementById('dfmBox');
   if (db) db.textContent = 'Cache ryddet: ' + (d.removed_files || 0) + ' midlertidige filer fjernet.';
 });
-
 window.startNewSession = () => {
   const ctx = window._cadThree; if (ctx?.scene) ctx.scene.children.filter(c => c.type === 'Mesh').forEach(m => ctx.scene.remove(m));
   document.querySelectorAll('textarea').forEach(t => t.value = '');
@@ -758,7 +775,6 @@ window.startNewSession = () => {
   document.getElementById('rung2')?.classList.remove('energized'); document.getElementById('rung3')?.classList.remove('energized');
   window.markWizardStep(window._wizPath || 'A', 1);
 };
-
 document.getElementById('btnGen')?.addEventListener('click', () => window.markWizardStep('A', 2));
 document.querySelectorAll('.tab').forEach((t, idx) => t.addEventListener('click', () => window.markWizardStep(idx === 2 ? 'B' : 'A', 1)));
 document.addEventListener('keydown', (e) => {
