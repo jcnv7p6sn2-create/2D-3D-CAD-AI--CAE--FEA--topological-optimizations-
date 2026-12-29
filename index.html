@@ -530,8 +530,15 @@ window.runLevelCReport = async () => {
   if (eng === null) return;
   const note = prompt('Eventuel produktionsnote (valgfrit):', 'Godkendt til DMLS-fremstilling') || '';
   const b = document.getElementById('btnLevelC'), t0 = b.textContent;
-  b.textContent = 'Genererer...'; b.disabled = true;
+  b.textContent = 'Genererer PDF...'; b.disabled = true;
   try {
+    // Tag 3D-screenshot fra Three.js canvas foer API-kald
+    let imgData = '';
+    const ctx = window._cadThree;
+    if (ctx?.renderer && ctx?.scene && ctx?.renderer.domElement) {
+      try { imgData = ctx.renderer.domElement.toDataURL('image/png'); } catch {}
+    }
+
     const r = await fetch('/api/level-c-report', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -539,15 +546,41 @@ window.runLevelCReport = async () => {
     });
     const d = await r.json();
     if (!r.ok) throw new Error(d.detail || 'Level-C fejl');
-    const blob = new Blob([JSON.stringify(d, null, 2)], { type: 'application/json' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = 'LevelC_SignOff_' + jid + '.json';
-    a.click();
-    URL.revokeObjectURL(url);
+
     const db = document.getElementById('dfmBox');
-    if (db) db.innerHTML = '<b>Level-C Sign-Off Rapport downloadet (' + jid + '):</b><br>Ingeni\u00f8r: ' + d.engineer + ' | Hash: ' + d.geometry_hash + '<br>V\u00e6gt: ' + d.mass_g + ' g | FoS: ' + d.fea_summary.safety_factor_fos + 'x | Level-B: ' + d.level_b_benchmark.passed + '/' + d.level_b_benchmark.total;
+    if (db) db.innerHTML = '<b>Level-C PDF Rapport klar (' + jid + '):</b><br>Ingeni\u00f8r: ' + d.engineer + ' | Hash: ' + d.geometry_hash + '<br>V\u00e6gt: ' + d.mass_g + ' g | FoS: ' + d.fea_summary.safety_factor_fos + 'x | Level-B: ' + d.level_b_benchmark.passed + '/' + d.level_b_benchmark.total;
+
+    // Aabn A4 print-klar rapport i nyt vindue og udl\u00f8s Gem som PDF
+    const win = window.open('', '_blank', 'width=900,height=1100');
+    if (win) {
+      const fList = (d.level_a_findings && d.level_a_findings.length)
+        ? d.level_a_findings.map(f => '<li><b>[' + f.rule_id + ']</b> ' + f.title + ': ' + f.evidence + '</li>').join('')
+        : '<li>Ingen afvigelser registreret (0 fejl).</li>';
+      const imgHtml = imgData ? '<div style="text-align:center;margin:16px 0;"><img src="' + imgData + '" style="max-width:100%;max-height:280px;border:1px solid #cbd5e1;border-radius:6px;"></div>' : '';
+      win.document.write(
+        '<!doctype html><html><head><meta charset="utf-8"><title>Level-C Sign-Off ' + jid + '</title>' +
+        '<style>body{font-family:Segoe UI,Arial,sans-serif;color:#0f172a;margin:32px;line-height:1.45;}h1{color:#1d4ed8;border-bottom:2px solid #1d4ed8;padding-bottom:6px;margin-bottom:4px;}table{width:100%;border-collapse:collapse;margin:14px 0;}th,td{border:1px solid #cbd5e1;padding:8px 10px;text-align:left;font-size:13px;}th{background:#f1f5f9;width:36%;}.badge{display:inline-block;padding:4px 10px;background:#dcfce7;color:#166534;font-weight:700;border-radius:4px;font-size:12px;}@media print{.noprint{display:none;}}</style></head><body>' +
+        '<div style="display:flex;justify-content:space-between;align-items:center;"><div><h1>3D-DFM CAD/CAE Produktionsrapport</h1><div style="color:#475569;font-size:13px;">Level-C Engineering Sign-Off & Quality Certificate</div></div><div class="badge">GODKENDT / LEVEL-C</div></div>' +
+        imgHtml +
+        '<table>' +
+        '<tr><th>Job-ID / Geometri-hash</th><td><code>' + d.job_id + '</code> / <code>' + d.geometry_hash + '</code></td></tr>' +
+        '<tr><th>Dato & Tid (UTC)</th><td>' + d.generated_at + '</td></tr>' +
+        '<tr><th>Ansvarlig Ingeni\u00f8r</th><td><b>' + d.engineer + '</b></td></tr>' +
+        '<tr><th>Produktionsnote</th><td>' + (d.engineering_note || '-') + '</td></tr>' +
+        '<tr><th>Fremstillingsmetode & Materiale</th><td>' + d.manufacturing_process.toUpperCase() + ' (' + d.material + ')</td></tr>' +
+        '<tr><th>Ydre Dimensioner (mm)</th><td>' + d.dimensions_mm.join(' &times; ') + ' mm</td></tr>' +
+        '<tr><th>Volumen & Beregnet V\u00e6gt</th><td>' + d.volume_cm3 + ' cm&sup3; / <b>' + d.mass_g + ' g</b></td></tr>' +
+        '<tr><th>Min. Godstykkelse & Vandt\u00e6thed</th><td>' + d.min_wall_mm + ' mm | Vandt\u00e6t: ' + (d.is_watertight ? 'Ja' : 'Nej') + '</td></tr>' +
+        '<tr><th>FEA Sp\u00e6nding & Sikkerhed (FoS)</th><td>' + d.fea_summary.max_stress_mpa + ' MPa (Flydegr\u00e6nse: ' + d.fea_summary.yield_strength_mpa + ' MPa ved ' + d.fea_summary.load_kg + ' kg last) &rarr; <b>FoS = ' + d.fea_summary.safety_factor_fos + 'x</b></td></tr>' +
+        '<tr><th>Level-B Benchmark Suite</th><td><b>' + d.level_b_benchmark.passed + ' / ' + d.level_b_benchmark.total + ' testcases best\u00e5et</b></td></tr>' +
+        '</table>' +
+        '<h3>Level-A Deterministisk Regeltjek</h3><ul>' + fList + '</ul>' +
+        '<div style="margin-top:28px;border-top:1px solid #94a3b8;padding-top:10px;font-size:12px;color:#475569;">Genereret af 3D-DFM CAD/CAE AI &bull; Digital sign-off: ' + d.engineer + '</div>' +
+        '<div class="noprint" style="margin-top:16px;"><button onclick="window.print()" style="padding:10px 18px;background:#1d4ed8;color:#fff;border:none;border-radius:6px;font-weight:700;cursor:pointer;">Gem som PDF / Udskriv</button></div>' +
+        '<script>setTimeout(()=>window.print(), 400);<\/script></body></html>'
+      );
+      win.document.close();
+    }
   } catch (e) { alert(e.message); } finally { b.textContent = t0; b.disabled = false; }
 };
 

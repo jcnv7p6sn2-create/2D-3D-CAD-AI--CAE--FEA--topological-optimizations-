@@ -720,7 +720,7 @@ def api_level_b(request: Request):
 
 class LevelCReq(BaseModel):
     job_id: str
-    engineer: str = "Ingeni?r"
+    engineer: str = "Ingeniør"
     note: str = ""
     material: str = "BRASS"
     dfm_method: str = "dmls_brass"
@@ -733,7 +733,7 @@ def api_level_c_report(req: LevelCReq, request: Request):
         raise HTTPException(status_code=400, detail="Ugyldigt job_id")
     stl = FILES_DIR / f"{req.job_id}.stl"
     if not stl.exists():
-        raise HTTPException(status_code=404, detail="Gener?r eller upload en 3D-model f?rst")
+        raise HTTPException(status_code=404, detail="Generér eller upload en 3D-model først")
 
     cae_info = analyze_stl(str(stl), load_kg=req.load_kg, material=req.material, dfm_method=req.dfm_method)
     lb_info = run_level_b_suite()
