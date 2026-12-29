@@ -809,6 +809,66 @@ def api_level_c_report(req: LevelCReq, request: Request):
     rep_file.write_text(json.dumps(report, indent=2, ensure_ascii=False), encoding="utf-8")
     return report
 
+
+def _merge_stl_islands_deterministic(src_stl: Path, overlap_mm: float = 1.5) -> dict:
+    import struct, numpy as np
+    tris = load_stl_tris(str(src_stl))
+    if tris.size == 0:
+        raise HTTPException(status_code=400, detail="Tom STL-fil")
+    n = len(tris)
+    q = np.round(tris, 3)
+    # Find forbundne trekant-?er via delte hj?rnepunkter
+    pts_flat = q.reshape(-1, 3)
+    _, inv = np.unique(pts_flat, axis=0, return_inverse=True)
+    tri_v = inv.reshape(n, 3)
+    parent = np.arange(n, dtype=np.int32)
+    def find(x):
+        while parent[x] != x:
+            parent[x] = parent[parent[x]]
+            x = parent[x]
+        return x
+    v_owner = {}
+    for ti in range(n):
+        for vi in tri_v[ti]:
+            if vi in v_owner:
+                r1, r2 = find(ti), find(v_owner[vi])
+                if r1 != r2: parent[r2] = r1
+            else:
+                v_owner[vi] = ti
+    roots = np.array([find(i) for i in range(n)], dtype=np.int32)
+    uniq_r, counts = np.unique(roots, return_counts=True)
+    if len(uniq_r) <= 1:
+        return {"merged": False, "islands": 1, "tris": tris}
+
+    # St?rste ? er hovedkroppen; tr?k alle ?vrige sv?vende ?er ind med 1.5 mm overlap
+    main_r = uniq_r[np.argmax(counts)]
+    main_pts = tris[roots == main_r].reshape(-1, 3)
+    main_center = main_pts.mean(axis=0)
+    out_tris = tris.copy()
+
+    for r_id in uniq_r:
+        if r_id == main_r: continue
+        mask = (roots == r_id)
+        isl_pts = out_tris[mask].reshape(-1, 3)
+        # Find n?rmeste punktpar mellem sv?vende ? og hovedkrop (sampled)
+        sub_m = main_pts[::max(1, len(main_pts)//400)]
+        sub_i = isl_pts[::max(1, len(isl_pts)//200)]
+        diff = sub_m[:, None, :] - sub_i[None, :, :]
+        d2 = np.sum(diff ** 2, axis=2)
+        mi, ii = np.unravel_index(np.argmin(d2), d2.shape)
+        vec = sub_m[mi] - sub_i[ii]
+        dist = float(np.linalg.norm(vec))
+        if dist > 0.05:
+            direction = vec / dist
+            shift = direction * (dist + overlap_mm)
+        else:
+            direction = (main_center - isl_pts.mean(axis=0))
+            norm_d = float(np.linalg.norm(direction))
+            shift = (direction / max(norm_d, 1e-6)) * overlap_mm
+        out_tris[mask] += shift.astype(np.float32)
+
+    return {"merged": True, "islands": len(uniq_r), "tris": out_tris}
+
 class MergeFloatingReq(BaseModel):
     scad_code: str
     mode: str = "3d"
@@ -819,6 +879,29 @@ async def merge_floating_parts(req: MergeFloatingReq, request: Request):
     check_auth(request)
     if not req.scad_code.strip():
         raise HTTPException(status_code=400, detail="Ingen OpenSCAD-kode at samle")
+    # Deterministisk STL-samling hvis modellen er en importeret STL-fil
+    m_imp = re.search(r'import\("([a-f0-9]{10}(?:_orig)?\.stl)"', req.scad_code)
+    if m_imp:
+        import struct, numpy as np
+        src_stl = FILES_DIR / m_imp.group(1)
+        if not src_stl.exists():
+            raise HTTPException(status_code=404, detail="STL-fil ikke fundet")
+        res_m = _merge_stl_islands_deterministic(src_stl, overlap_mm=1.5)
+        all_t = res_m["tris"]
+        jid = uuid.uuid4().hex[:10]
+        out_stl = FILES_DIR / f"{jid}.stl"
+        buf = bytearray(b"Deterministic Merged STL".ljust(80, b"\x00") + struct.pack("<I", len(all_t)))
+        rec = np.zeros((len(all_t), 50), dtype=np.uint8)
+        vc = np.cross(all_t[:,1]-all_t[:,0], all_t[:,2]-all_t[:,0])
+        vn = vc / np.maximum(np.linalg.norm(vc, axis=1, keepdims=True), 1e-9)
+        rec[:,0:12] = np.frombuffer(vn.astype(np.float32).tobytes(), dtype=np.uint8).reshape(len(all_t),12)
+        rec[:,12:48] = np.frombuffer(all_t.tobytes(), dtype=np.uint8).reshape(len(all_t),36)
+        buf.extend(rec.tobytes()); out_stl.write_bytes(bytes(buf))
+        new_scad = f'// Deterministisk samlet STL ({res_m["islands"]} dele -> 1 samlet emne med 1,5 mm overlap)\nscale_x = 1.00; // [0.50:0.01:2.00]\nscale_y = 1.00; // [0.50:0.01:2.00]\nscale_z = 1.00; // [0.50:0.01:2.00]\nscale([scale_x, scale_y, scale_z]) import("{jid}.stl", convexity=10);\n'
+        (FILES_DIR / f"{jid}.scad").write_text(new_scad, encoding="utf-8")
+        info = analyze_stl(str(out_stl), load_kg=5.0, material="PLA", dfm_method=req.dfm_method)
+        msg = f"Deterministisk STL-samling: {res_m['islands']} adskilte dele trukket sammen med 1,5 mm overlap!" if res_m["merged"] else "Deterministisk tjek: Emnet best?r allerede af 1 sammenh?ngende del (0 sv?vende ?er)."
+        return {"job_id": jid, "ext": "stl", "scad_code": new_scad, "scad_url": f"/files/{jid}.scad", "model_url": f"/files/{jid}.stl", "params": extract_params(new_scad), "dfm_notes": [msg], "validation": {"findings": info["findings"], "geometry_hash": info["geometry_hash"], "is_watertight": info["is_watertight"], "min_wall_mm": info["min_wall_mm"]}}
     if not GROQ_API_KEY:
         raise HTTPException(status_code=500, detail="GROQ_API_KEY mangler")
     prompt = (
