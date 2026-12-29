@@ -508,7 +508,7 @@ def optimize_weight(req: WeightOptReq, request: Request):
             room_centers.append((float(np.mean(xs[arr[:, 0]])), float(np.mean(ys[arr[:, 1]])), float(np.min(zs[arr[:, 2]]))))
 
     if not np.any(filtered_core):
-        raise HTTPException(status_code=400, detail=f"Ingen indre rum er store nok ved {req.min_room_pct}% (kr?ver >={eff_min_pct:.0f}% vol). Tr?k slideren mod h?jre (f.eks. 85%) eller tryk Fyld massiv f?rst.")
+        raise HTTPException(status_code=400, detail=f"Intet sammenhængende indre rum er stort nok ved {req.min_room_pct:.0f}% (kræver >={eff_min_pct:.0f}% vol). Tryk på 'Fyld massiv (Solid)' først, eller skru slideren op.")
 
     shell = inside & (~filtered_core)
     cell_pitch = min(req.cell_size, max(5.0, float(np.min(span)) * 0.45))

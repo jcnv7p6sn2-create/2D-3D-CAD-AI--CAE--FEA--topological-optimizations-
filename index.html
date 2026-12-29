@@ -127,14 +127,14 @@
       <button onclick="setView('top')">Top</button>
       <button onclick="setView('front')">Front</button>
       <button onclick="setView('right')">Højre</button>
-      <button onclick="connectSpaceMouse()">3D-mus (WebHID)</button><button id="caeBtn" onclick="runCAE()" style="background:#b91c1c">CAE: Sp?nding (FEA)</button><button id="reinfBtn" onclick="runReinforce()" style="background:#059669">Auto-forst?rk (FoS &gt; 2.5)</button>
+      <button onclick="connectSpaceMouse()">3D-mus (WebHID)</button><button id="caeBtn" onclick="runCAE()" style="background:#b91c1c">CAE: Spænding (FEA)</button><button id="reinfBtn" onclick="runReinforce()" style="background:#059669">Auto-forstærk (FoS &gt; 2.5)</button>
       <button id="btnFillSolid" onclick="window.runFillSolid()">Fyld massiv (Solid)</button>
-      <button id="btnOptWeight" onclick="window.runOptWeight()">Optimer for v?gt (Messing)</button>
+      <button id="btnOptWeight" onclick="window.runOptWeight()">Optimer for vægt (Messing)</button>
       <label style="display:inline-flex;align-items:center;gap:4px;font-size:12px;color:#0f172a;background:#fff;padding:4px 8px;border-radius:4px;border:1px solid #94a3b8;">Min. rum: <input id="minRoomSlider" type="range" min="1" max="95" value="85" style="width:65px;accent-color:#b45309;" oninput="document.getElementById('minRoomVal').textContent=this.value+'%'"><span id="minRoomVal">85%</span></label>
       <div style="position:relative;display:inline-block;" onmouseenter="document.getElementById('sliceMenu').style.display='block'" onmouseleave="document.getElementById('sliceMenu').style.display='none'">
         <button id="btnSlice" onclick="window.runToggleSlice()">Snit: Fra</button>
         <div id="sliceMenu" style="display:none;position:absolute;top:100%;left:0;z-index:999;background:#f8fafc;border:1px solid #94a3b8;border-radius:6px;padding:10px;min-width:210px;box-shadow:0 8px 20px rgba(15,23,42,0.18);color:#0f172a;font-size:12px;">
-          <div style="font-weight:700;margin-bottom:6px;color:#1d4ed8;">Tv?rsnit (X / Y / Z)</div>
+          <div style="font-weight:700;margin-bottom:6px;color:#1d4ed8;">Tværsnit (X / Y / Z)</div>
           <div style="display:flex;gap:4px;margin-bottom:8px;">
             <button type="button" onclick="window.setSliceAxis('x')" id="axX" style="flex:1;padding:3px;">X-plan</button>
             <button type="button" onclick="window.setSliceAxis('y')" id="axY" style="flex:1;padding:3px;background:#1d4ed8 !important;color:#fff !important;">Y-plan</button>
@@ -383,10 +383,10 @@ window.runReinforce = async () => {
       if (mesh) scene.remove(mesh);
       mesh = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({color: 0x10b981, roughness: 0.35}));
       scene.add(mesh);
-      box.innerHTML = '<strong>AI Auto-forst?rkning gennemfoert!</strong><br>' + (data.dfm_report || '') + '<br>Klik nu <b>CAE: Sp?nding (FEA)</b> for at se det nye stress-heatmap.';
+      box.innerHTML = '<strong>AI Auto-forstærkning gennemfoert!</strong><br>' + (data.dfm_report || '') + '<br>Klik nu <b>CAE: Spænding (FEA)</b> for at se det nye stress-heatmap.';
     });
   } catch (err) {
-    box.textContent = 'Netvaerksfejl ved Auto-forst?rk: ' + err.message;
+    box.textContent = 'Netvaerksfejl ved Auto-forstærk: ' + err.message;
   }
 };
 
@@ -426,7 +426,7 @@ function showStl(url, isBrass) {
     capMesh = null;
 
     const dfmTxt = document.getElementById('dfmBox')?.textContent || '';
-    const isInvalidWall = /inf|NaN|Min\. v?g: 0\.0|NEJ/i.test(dfmTxt);
+    const isInvalidWall = /inf|NaN|Min\. v?g: 0\.0/i.test(dfmTxt);
     const hasVCol = !!geom.attributes.color && !isInvalidWall;
     const mat = isInvalidWall
       ? new THREE.MeshPhysicalMaterial({
