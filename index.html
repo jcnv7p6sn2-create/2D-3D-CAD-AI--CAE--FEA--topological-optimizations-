@@ -224,7 +224,7 @@ textarea.mono, input, select { background: #ffffff !important; color: #0f172a !i
       <button id="btnLevelB" onclick="window.runLevelBTest()" style="background:#0f172a !important;color:#fff !important;">Level-B Test</button>
       <button id="btnLevelC" onclick="window.runLevelCReport()" style="background:#1e3a8a !important;color:#fff !important;">Level-C Rapport</button>
       <button id="btnLevelEOrient" onclick="window.runLevelEOrient()" style="background:#0f766e !important;color:#fff !important;">Auto-Orienter (6-vejs)</button>
-      <button id="btnLevelEQuote" onclick="window.runLevelEQuote()" style="background:#b45309 !important;color:#fff !important;">DKK Kalkulator</button>
+      <button id="btnLevelEQuote" onclick="window.runLevelEQuote()" style="background:#b45309 !important;color:#fff !important;">DKK Lommeregner</button>
       <button id="btnLevelEZip" onclick="window.downloadLevelEZip()" style="background:#15803d !important;color:#fff !important;">Download .ZIP</button>
       
     </div>
@@ -778,6 +778,34 @@ window.runLevelCReport = () => {
     setTimeout(() => win.print(), 400);
   });
 };
+
+window.runLevelEOrient = () => {
+  const jid = getJid();
+  if (!jid) return alert("Generér eller upload en 3D-model først.");
+  return postJson("/api/level-e-orient", { job_id: jid, dfm_method: document.querySelector("select")?.value || "fdm" }, "btnLevelEOrient", "Orienterer...", d => updateMeta(d, window._isBrassOptimized));
+};
+window.runLevelEQuote = () => {
+  const jid = getJid();
+  if (!jid) return alert("Generér eller upload en 3D-model først.");
+  return postJson("/api/level-e-quote", { job_id: jid, dfm_method: document.querySelector("select")?.value || "fdm" }, "btnLevelEQuote", "Beregner DKK...", d => {
+    const q = d.quotes;
+    const lines = [
+      "Level-E Produktionsestimat (" + d.dimensions_mm.join(" x ") + " mm | " + d.volume_cm3 + " cm3):",
+      "• " + q.fdm.name + ": " + q.fdm.price_dkk + " DKK (" + q.fdm.time_min + " min | " + q.fdm.mass_g + " g)",
+      "• " + q.cnc.name + ": " + q.cnc.price_dkk + " DKK (" + q.cnc.time_min + " min | " + q.cnc.mass_g + " g)",
+      "• " + q.dmls.name + ": " + q.dmls.price_dkk + " DKK (" + q.dmls.time_min + " min | " + q.dmls.mass_g + " g)"
+    ];
+    const db = document.getElementById("dfmBox");
+    if (db) db.innerHTML = "<b>" + lines[0] + "</b><br>" + lines.slice(1).join("<br>");
+    alert(lines.join("\n"));
+  });
+};
+window.downloadLevelEZip = () => {
+  const jid = getJid();
+  if (!jid) return alert("Generér eller upload en 3D-model først.");
+  window.location.href = "/api/level-e-package/" + jid;
+};
+
 window.clearCacheSoft = () => postJson('/api/clear-cache', {}, 'btnClearCache', 'Ryder...', d => {
   const db = document.getElementById('dfmBox');
   if (db) db.textContent = 'Cache ryddet: ' + (d.removed_files || 0) + ' midlertidige filer fjernet.';
