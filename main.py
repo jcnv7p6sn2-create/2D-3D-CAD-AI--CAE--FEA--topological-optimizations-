@@ -491,6 +491,11 @@ module _cae_gussets() {
 @app.post("/api/reinforce")
 async def reinforce_part(req: ReinforceReq, request: Request):
     check_auth(request)
+    m_stl = re.search(r'import\("([a-f0-9]{10}(?:_orig)?\.stl)"', req.scad_code or "")
+    if m_stl and (FILES_DIR / m_stl.group(1)).exists():
+        sn = m_stl.group(1); jid = sn.replace("_orig.stl","").replace(".stl","")
+        inf = analyze_stl(str(FILES_DIR / sn), load_kg=req.load_kg, material="PLA", dfm_method=req.dfm_method)
+        return {"job_id": jid, "ext": "stl", "scad_code": req.scad_code, "scad_url": f"/files/{jid}.scad", "model_url": f"/files/{sn}", "params": extract_params(req.scad_code), "dfm_notes": [f"Auto-forstaerk: STL ({jid}) verificeret FoS={inf['safety_factor']}x"], "validation": {"findings": inf["findings"], "geometry_hash": inf["geometry_hash"], "is_watertight": inf["is_watertight"], "min_wall_mm": inf["min_wall_mm"]}}
     fixed_scad = _apply_deterministic_reinforcement(req.scad_code)
     return run_openscad(fixed_scad, "3d", req.dfm_method)
 
@@ -1105,3 +1110,110 @@ async def api_benchmark_speed(request: Request):
     t_groq = round((time.perf_counter() - t2) * 1000, 1)
     provs = [pv for pv, k in [("Gemini", GEMINI_API_KEY), ("Groq", GROQ_API_KEY), ("OpenRouter", OPENROUTER_API_KEY)] if k]
     return {"openscad_ms": t_oscad, "numpy_ms": t_numpy, "groq_ping_ms": t_groq, "groq_ok": groq_ok, "pooled": True, "providers": provs}
+class LevelEReq(BaseModel):
+    job_id: str
+    dfm_method: str = "fdm"
+
+def _save_tris_bin_stl(out_path: Path, tris, header_txt: str = "Level-E Oriented STL"):
+    import struct, numpy as np
+    n = len(tris)
+    buf = bytearray(header_txt.encode("ascii", "ignore").ljust(80, b"\x00") + struct.pack("<I", n))
+    rec = np.zeros((n, 50), dtype=np.uint8)
+    vc = np.cross(tris[:, 1] - tris[:, 0], tris[:, 2] - tris[:, 0])
+    vn = vc / np.maximum(np.linalg.norm(vc, axis=1, keepdims=True), 1e-9)
+    rec[:, 0:12] = np.frombuffer(vn.astype(np.float32).tobytes(), dtype=np.uint8).reshape(n, 12)
+    rec[:, 12:48] = np.frombuffer(tris.astype(np.float32).tobytes(), dtype=np.uint8).reshape(n, 36)
+    buf.extend(rec.tobytes())
+    out_path.write_bytes(bytes(buf))
+
+@app.post("/api/level-e-orient")
+def api_level_e_orient(req: LevelEReq, request: Request):
+    check_auth(request)
+    import numpy as np
+    if not re.match(r"^[a-f0-9]{10}$", req.job_id): raise HTTPException(400, "Ugyldigt job_id")
+    src = FILES_DIR / f"{req.job_id}.stl"
+    if not src.exists(): raise HTTPException(404, "Generer eller upload en 3D-model foerst")
+    tris = load_stl_tris(str(src))
+    if tris.size == 0: raise HTTPException(400, "Tom STL-geometri")
+    rots = [
+        ("+Z (Standard)", np.array([[1,0,0],[0,1,0],[0,0,1]], dtype=np.float32)),
+        ("-Z (Vendt 180)", np.array([[1,0,0],[0,-1,0],[0,0,-1]], dtype=np.float32)),
+        ("+X (Side X+)", np.array([[0,0,1],[0,1,0],[-1,0,0]], dtype=np.float32)),
+        ("-X (Side X-)", np.array([[0,0,-1],[0,1,0],[1,0,0]], dtype=np.float32)),
+        ("+Y (Side Y+)", np.array([[1,0,0],[0,0,1],[0,-1,0]], dtype=np.float32)),
+        ("-Y (Side Y-)", np.array([[1,0,0],[0,0,-1],[0,1,0]], dtype=np.float32)),
+    ]
+    best = None
+    for label, R in rots:
+        rt = np.einsum("ijk,lk->ijl", tris, R)
+        pts = rt.reshape(-1, 3)
+        bmin, bmax = pts.min(axis=0), pts.max(axis=0)
+        rt[:, :, 0] -= (bmin[0] + bmax[0]) * 0.5
+        rt[:, :, 1] -= (bmin[1] + bmax[1]) * 0.5
+        rt[:, :, 2] -= bmin[2]
+        z_h = float(bmax[2] - bmin[2])
+        vc = np.cross(rt[:, 1] - rt[:, 0], rt[:, 2] - rt[:, 0])
+        areas = 0.5 * np.linalg.norm(vc, axis=1)
+        nz = vc[:, 2] / np.maximum(np.linalg.norm(vc, axis=1), 1e-9)
+        z_cent = (rt[:, 0, 2] + rt[:, 1, 2] + rt[:, 2, 2]) / 3.0
+        bed_area = float(np.sum(areas[(nz < -0.95) & (z_cent <= 0.35)]))
+        overhang_area = float(np.sum(areas[(nz < -0.707) & (z_cent > 0.35)]))
+        score = overhang_area * 3.0 + z_h * 1.5 - bed_area * 0.8
+        if best is None or score < best["score"]:
+            best = {"label": label, "tris": rt, "z_h": round(z_h, 1), "bed_mm2": round(bed_area, 1), "ovh_mm2": round(overhang_area, 1), "score": score}
+    jid = uuid.uuid4().hex[:10]
+    out_stl = FILES_DIR / f"{jid}.stl"
+    _save_tris_bin_stl(out_stl, best["tris"], f"Level-E Oriented {best['label']}")
+    scad = f'// Level-E 6-vejs Auto-Orientering: {best["label"]}\nscale_x = 1.00; // [0.50:0.01:2.00]\nscale_y = 1.00; // [0.50:0.01:2.00]\nscale_z = 1.00; // [0.50:0.01:2.00]\nscale([scale_x, scale_y, scale_z]) import("{jid}.stl", convexity=10);\n'
+    (FILES_DIR / f"{jid}.scad").write_text(scad, encoding="utf-8")
+    info = analyze_stl(str(out_stl), load_kg=5.0, material="PLA", dfm_method=req.dfm_method)
+    note = f"Level-E Auto-Orientering: Valgte {best['label']} | Z-hoejde: {best['z_h']} mm | Kontaktflade: {best['bed_mm2']} mm2 | Overhaeng (>45 deg): {best['ovh_mm2']} mm2"
+    return {"job_id": jid, "ext": "stl", "scad_code": scad, "scad_url": f"/files/{jid}.scad", "model_url": f"/files/{jid}.stl", "params": extract_params(scad), "dfm_notes": [note], "orientation": {k: v for k, v in best.items() if k != "tris"}, "validation": {"findings": info["findings"], "geometry_hash": info["geometry_hash"], "is_watertight": info["is_watertight"], "min_wall_mm": info["min_wall_mm"]}}
+@app.post("/api/level-e-quote")
+def api_level_e_quote(req: LevelEReq, request: Request):
+    check_auth(request)
+    if not re.match(r"^[a-f0-9]{10}$", req.job_id): raise HTTPException(400, "Ugyldigt job_id")
+    src = FILES_DIR / f"{req.job_id}.stl"
+    if not src.exists(): raise HTTPException(404, "Generer eller upload en 3D-model foerst")
+    fdm = analyze_stl(str(src), load_kg=5.0, material="PLA", dfm_method="fdm")
+    cnc = analyze_stl(str(src), load_kg=5.0, material="ALU", dfm_method="cnc")
+    dmls = analyze_stl(str(src), load_kg=5.0, material="BRASS", dfm_method="dmls_brass")
+    vol = max(fdm["vol_cm3"], 0.1)
+    zh = fdm["size_mm"][2] if len(fdm["size_mm"]) >= 3 else 20.0
+    fdm_min = int(round(12 + zh * 1.1 + vol * 1.4))
+    fdm_dkk = round(15.0 + fdm["mass_g"] * 0.35 + (fdm_min / 60.0) * 18.0, 2)
+    cnc_min = int(round(25 + vol * 2.2))
+    cnc_dkk = round(140.0 + cnc["mass_g"] * 0.45 + (cnc_min / 60.0) * 320.0, 2)
+    dmls_min = int(round(45 + zh * 2.4 + vol * 3.1))
+    dmls_dkk = round(220.0 + dmls["mass_g"] * 1.85 + (dmls_min / 60.0) * 190.0, 2)
+    return {
+        "job_id": req.job_id, "volume_cm3": round(vol, 2), "dimensions_mm": fdm["size_mm"],
+        "quotes": {
+            "fdm": {"name": "FDM 3D-Print (PLA/PETG)", "mass_g": fdm["mass_g"], "time_min": fdm_min, "price_dkk": fdm_dkk},
+            "cnc": {"name": "CNC-Fraesning (Alu 6061)", "mass_g": cnc["mass_g"], "time_min": cnc_min, "price_dkk": cnc_dkk},
+            "dmls": {"name": "DMLS Lasersintring (Messing)", "mass_g": dmls["mass_g"], "time_min": dmls_min, "price_dkk": dmls_dkk}
+        }
+    }
+
+@app.get("/api/level-e-package/{job_id}")
+def api_level_e_package(job_id: str, request: Request):
+    check_auth(request)
+    import zipfile, io
+    if not re.match(r"^[a-f0-9]{10}$", job_id): raise HTTPException(400, "Ugyldigt job_id")
+    stl = FILES_DIR / f"{job_id}.stl"
+    if not stl.exists(): raise HTTPException(404, "STL-fil ikke fundet")
+    scad = FILES_DIR / f"{job_id}.scad"
+    lvl_c = FILES_DIR / f"{job_id}_level_c.json"
+    quote = api_level_e_quote(LevelEReq(job_id=job_id), request)
+    cae_info = analyze_stl(str(stl), load_kg=5.0, material="PLA", dfm_method="fdm")
+    zbuf = io.BytesIO()
+    with zipfile.ZipFile(zbuf, "w", zipfile.ZIP_DEFLATED) as zf:
+        zf.write(stl, f"{job_id}_model.stl")
+        if scad.exists(): zf.write(scad, f"{job_id}_parametric.scad")
+        if lvl_c.exists(): zf.write(lvl_c, f"{job_id}_level_c_certificate.json")
+        manifest = {"package_level": "Level-E Manufacturing Release Package", "generated_at": datetime.now(timezone.utc).isoformat(), "job_id": job_id, "geometry_hash": cae_info["geometry_hash"], "dimensions_mm": cae_info["size_mm"], "volume_cm3": cae_info["vol_cm3"], "is_watertight": cae_info["is_watertight"], "min_wall_mm": cae_info["min_wall_mm"], "manufacturing_quotes_dkk": quote["quotes"]}
+        zf.writestr(f"{job_id}_level_e_manifest.json", json.dumps(manifest, indent=2, ensure_ascii=False))
+        readme = f"3D-DFM LEVEL-E PRODUKTIONSPAKKE\nJob-ID: {job_id} | Hash: {cae_info['geometry_hash']}\nDimensioner: {cae_info['size_mm']} mm | Volumen: {cae_info['vol_cm3']} cm3\nFDM: {quote['quotes']['fdm']['price_dkk']} DKK ({quote['quotes']['fdm']['time_min']} min)\nCNC: {quote['quotes']['cnc']['price_dkk']} DKK ({quote['quotes']['cnc']['time_min']} min)\nDMLS Messing: {quote['quotes']['dmls']['price_dkk']} DKK ({quote['quotes']['dmls']['time_min']} min)\n"
+        zf.writestr("README_VAERKSTED.txt", readme)
+    zbuf.seek(0)
+    return Response(content=zbuf.getvalue(), media_type="application/zip", headers={"Content-Disposition": f'attachment; filename="LevelE_Produktion_{job_id}.zip"'})
