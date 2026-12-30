@@ -967,23 +967,13 @@ async def merge_floating_parts(req: MergeFloatingReq, request: Request):
         info = analyze_stl(str(out_stl), load_kg=5.0, material="PLA", dfm_method=req.dfm_method)
         msg = f"Deterministisk STL-samling: {res_m['islands']} adskilte dele trukket sammen med {ov_mm:.3f} mm overlap ({req.overlap_mode})!" if res_m["merged"] else "Deterministisk tjek: Emnet består allerede af 1 sammenhængende del (0 svævende øer)."
         return {"job_id": jid, "ext": "stl", "scad_code": new_scad, "scad_url": f"/files/{jid}.scad", "model_url": f"/files/{jid}.stl", "params": extract_params(new_scad), "dfm_notes": [msg], "validation": {"findings": info["findings"], "geometry_hash": info["geometry_hash"], "is_watertight": info["is_watertight"], "min_wall_mm": info["min_wall_mm"]}}
-    if not GROQ_API_KEY:
-        raise HTTPException(status_code=500, detail="GROQ_API_KEY mangler")
     prompt = (
         "Analyser denne OpenSCAD-kode og find eventuelle svaevende eller adskilte dele. "
         "Juster translate()-koordinaterne saa ALLE dele haenger fysisk sammen i eet samlet union()-legeme (0 svaevende dele). Brug " + ("praecis kant-til-kant beroering (0.0 mm overlap)" if req.overlap_mode == "touch" else "Det Gyldne Snit (phi = 1.618): lad delene overlappe med 1.618 mm eller 16.18% af emnets mindste tvaermaal") + ". "
         "Behold alle parametriske Customizer-variabler oeverst og brug KUN gyldig OpenSCAD 2021-syntaks og engelske variabelnavne. Returner KUN OpenSCAD-koden.\n\n"
         + req.scad_code
     )
-    async with httpx.AsyncClient(timeout=25) as c:
-        r = await c.post(GROQ_URL, headers={"Authorization": f"Bearer {GROQ_API_KEY}"}, json={
-            "model": "openai/gpt-oss-120b",
-            "temperature": 0.1,
-            "messages": [{"role": "user", "content": prompt}]
-        })
-        if r.status_code != 200:
-            raise HTTPException(status_code=502, detail=f"Groq fejl: {r.text}")
-        fixed_scad = clean_scad(r.json()["choices"][0]["message"]["content"])
+    fixed_scad = await call_groq_chat([{"role": "user", "content": prompt}], temperature=0.1, timeout_sec=30.0)
     return run_openscad(fixed_scad, req.mode, req.dfm_method)
 
 class UltraDetailReq(BaseModel):
@@ -996,25 +986,17 @@ async def ultra_detail_model(req: UltraDetailReq, request: Request):
     check_auth(request)
     if not req.scad_code.strip():
         raise HTTPException(status_code=400, detail="Ingen OpenSCAD-kode at opgradere")
-    if not GROQ_API_KEY:
-        raise HTTPException(status_code=500, detail="GROQ_API_KEY mangler")
     prompt = (
         "Opgrader denne OpenSCAD-model til ULTRA hoej detaljegrad, organisk finish og industrielt CAD-udseende! "
         "1) Saet $fn=48; oeverst for silkebloede kurver. "
         "2) Erstat grove kasser/cylindre med elegante overgange (hull()), affasede kanter, profilriller, mekaniske eller skulpturelle detaljer afhaengigt af emnets type. "
         "3) VIGTIGT: Alle dele SKAL haenge fysisk sammen som eet samlet union()-legeme med mindst 1.5 mm overlap i Z/X/Y (0 svaevende dele) og min. 1.6 mm godstykkelse. "
-        "4) Behold alle parametriske Customizer-variabler oeverst og brug KUN gyldig OpenSCAD 2021-syntaks og engelske variabelnavne. Returner KUN OpenSCAD-koden.\n\n"
+        "4) Behold alle parametriske Customizer-variabler oeverst og brug KUN gyldig OpenSCAD 2021-syntaks og engelske variabelnavne. Returner KUN OpenSCAD-koden.
+
+"
         + req.scad_code
     )
-    async with httpx.AsyncClient(timeout=35) as c:
-        r = await c.post(GROQ_URL, headers={"Authorization": f"Bearer {GROQ_API_KEY}"}, json={
-            "model": "openai/gpt-oss-120b",
-            "temperature": 0.25,
-            "messages": [{"role": "user", "content": prompt}]
-        })
-        if r.status_code != 200:
-            raise HTTPException(status_code=502, detail=f"Groq fejl: {r.text}")
-        detailed_scad = clean_scad(r.json()["choices"][0]["message"]["content"])
+    detailed_scad = await call_groq_chat([{"role": "user", "content": prompt}], temperature=0.25, timeout_sec=35.0)
     return run_openscad(detailed_scad, req.mode, req.dfm_method)
 
 @app.get("/api/health")
@@ -1059,14 +1041,9 @@ async def enhanced_cad_autopilot(req: EnhancedCadReq, request: Request):
         "2) Alle dele SKAL haenge sammen i eet samlet union()-legeme med mindst 1.5 mm overlap i Z/X/Y (0 svaevende dele). "
         "3) Min. 1.8 mm godstykkelse, affasede kanter og hull()-overgange. Returner KUN ren OpenSCAD-kode."
     )
-    async with httpx.AsyncClient(timeout=22) as c:
-        r = await c.post(GROQ_URL, headers={"Authorization": f"Bearer {GROQ_API_KEY}"}, json={
-            "model": "openai/gpt-oss-120b", "temperature": 0.2,
-            "messages": [{"role": "system", "content": sys_msg}, {"role": "user", "content": f"Prompt: {req.prompt}\nKode:\n{req.scad_code}"}]
-        })
-        if r.status_code != 200:
-            raise HTTPException(status_code=502, detail=f"Enhanced CAD AI fejl: {r.text}")
-        enh_scad = clean_scad(r.json()["choices"][0]["message"]["content"])
+    enh_scad = await call_groq_chat([{"role": "system", "content": sys_msg}, {"role": "user", "content": f"Prompt: {req.prompt}
+Kode:
+{req.scad_code}"}], temperature=0.2, timeout_sec=30.0)
     res = run_openscad(enh_scad, req.mode, req.dfm_method)
     if req.mode == "3d" and res.get("validation", {}).get("findings"):
         res = run_openscad(_apply_deterministic_reinforcement(enh_scad), req.mode, req.dfm_method)
