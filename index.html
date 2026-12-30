@@ -495,6 +495,21 @@ window._wizPath = 'A';
 window._plcHistory = [];
 window._plcSubAiAction = null;
 
+
+const _origFetch = window.fetch.bind(window);
+window.fetch = async (...args) => {
+  const res = await _origFetch(...args);
+  const url = String(args[0] || '');
+  if (res.ok && /\/api\/(generate|render|reverse|sketch|reinforce|merge-floating|ultra-detail|enhanced-cad|fill-solid|optimize-weight)/.test(url)) {
+    try {
+      const clone = res.clone();
+      const data = await clone.json();
+      if (data && data.model_url) pushUndo(data);
+    } catch {}
+  }
+  return res;
+};
+
 function pushUndo(snap) {
   if (window._currentSnap && snap && window._currentSnap.model_url !== snap.model_url) {
     window._undoStack.push(window._currentSnap);
