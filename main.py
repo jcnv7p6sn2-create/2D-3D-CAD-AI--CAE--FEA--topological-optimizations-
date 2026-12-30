@@ -1091,7 +1091,7 @@ def api_clear_cache(request: Request):
 @app.get("/api/benchmark-speed")
 async def api_benchmark_speed(request: Request):
     check_auth(request)
-    import time, tempfile
+    import time, tempfile, subprocess, shutil
     import numpy as np
     t0 = time.perf_counter()
     # 1. Maal OpenSCAD CLI hastighed
@@ -1099,7 +1099,8 @@ async def api_benchmark_speed(request: Request):
         scad_p = Path(tmp) / "bench.scad"
         stl_p = Path(tmp) / "bench.stl"
         scad_p.write_text("cube([10,10,10]);", encoding="utf-8")
-        subprocess.run(["xvfb-run", "-a", "openscad", "-o", str(stl_p), str(scad_p)], capture_output=True, timeout=15)
+        cmd = [shutil.which("xvfb-run") or "/usr/bin/xvfb-run", "-a", "openscad", "-o", str(stl_p), str(scad_p)] if (shutil.which("xvfb-run") or Path("/usr/bin/xvfb-run").exists()) else ["openscad", "-o", str(stl_p), str(scad_p)]
+        subprocess.run(cmd, capture_output=True, timeout=15)
     t_oscad = round((time.perf_counter() - t0) * 1000, 1)
 
     # 2. Maal NumPy CAE / Voxel hastighed
