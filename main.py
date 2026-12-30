@@ -168,7 +168,7 @@ def ascii_to_scad(grid: str, mode: str, pixel_mm: float = 1.0, base_h: float = 3
 
 async def get_groq_vision_model(client: httpx.AsyncClient) -> str:
     try:
-        r = await client.get("https://groq.com", headers={"Authorization": f"Bearer {GROQ_API_KEY}"})
+        r = await client.get("https://groq.com" + "/openai/v1/models", headers={"Authorization": f"Bearer {GROQ_API_KEY}"})
         if r.status_code == 200:
             ids = [x["id"] for x in r.json().get("data", []) if any(k in x["id"].lower() for k in ("vision", "scout", "maverick", "vl", "multimodal"))]
             if ids:
@@ -178,14 +178,14 @@ async def get_groq_vision_model(client: httpx.AsyncClient) -> str:
     return "meta-llama/llama-4-maverick-17b-128e-instruct"
 
 
-async def call_groq_chat(messages: list, temperature: float = 0.2, timeout_sec: float = 18.0) -> str:
+async def call_groq_chat(messages: list, temperature: float = 0.2, timeout_sec: float = 8.0) -> str:
     last_err = ""
     # 1) Google Gemini (Gratis tier via Google AI Studio - OpenAI-kompatibelt endpoint)
     if GEMINI_API_KEY:
         for g_mod in ["gemini-2.5-flash", "gemini-2.0-flash"]:
             try:
                 r = await HTTP_CLIENT.post(
-                    "https://googleapis.com",
+                    "https://googleapis.com" + "/v1beta/openai/chat/completions",
                     headers={"Authorization": f"Bearer {GEMINI_API_KEY}"},
                     json={"model": g_mod, "temperature": temperature, "messages": messages},
                     timeout=timeout_sec
@@ -242,7 +242,7 @@ async def call_groq_chat(messages: list, temperature: float = 0.2, timeout_sec: 
 
 async def auto_heal_scad(scad: str, err: str) -> str:
     try:
-        out = await call_groq_chat([{"role": "system", "content": "Ret syntaksfejlen i denne OpenSCAD-kode og byg den oenskede del faerdig med parametriske maal oeverst. Brug KUN standard OpenSCAD-primitiver og ASCII-variabelnavne. Returner KUN koden."}, {"role": "user", "content": f"Fejl:\n{err}\n\nKode:\n{scad}"}], temperature=0.1, timeout_sec=18.0)
+        out = await call_groq_chat([{"role": "system", "content": "Ret syntaksfejlen i denne OpenSCAD-kode og byg den oenskede del faerdig med parametriske maal oeverst. Brug KUN standard OpenSCAD-primitiver og ASCII-variabelnavne. Returner KUN koden."}, {"role": "user", "content": f"Fejl:\n{err}\n\nKode:\n{scad}"}], temperature=0.1, timeout_sec=8.0)
     except Exception:
         out = ""
     if out and ("module " in out or "cube(" in out):
@@ -305,7 +305,7 @@ async def generate(req: GenerateReq, request: Request):
     mode_hint = "VIGTIGT: Output er 2D (.SVG) â€” brug KUN 2D-primitiver (square, circle, polygon, text, difference, union). " if req.mode == "2d" else ""
     sys_prompt = "Du er OpenSCAD-generator (2021.01). Foelg brugerens beskrivelse NOEJAGTIGT (hvis brugeren beder om et groft/simpelt udkast, brug faa primitiver og lavt $fn=8; ellers $fn=24). Brug KUN gyldig OpenSCAD-kode uden markdown, engelske variabelnavne uden dubletter med Customizer-kommentarer oeverst og hold koden kort og hurtig. " + dfm_rules
     user_msg = f"[{req.input_type.upper()}] {mode_hint}{req.prompt}" + (f"\n\nOpdater denne kode:\n{req.scad_code}" if req.scad_code.strip() else "")
-    scad = await call_groq_chat([{"role": "system", "content": sys_prompt}, {"role": "user", "content": user_msg}], temperature=0.2, timeout_sec=18.0)
+    scad = await call_groq_chat([{"role": "system", "content": sys_prompt}, {"role": "user", "content": user_msg}], temperature=0.2, timeout_sec=8.0)
     try:
         return run_openscad(scad, req.mode, req.dfm_method)
     except HTTPException as e:
@@ -993,7 +993,7 @@ async def ultra_detail_model(req: UltraDetailReq, request: Request):
         "3) Alle dele SKAL haenge fysisk sammen i eet samlet union()-legeme med mindst 1.5 mm overlap (0 svaevende dele) og min. 1.6 mm godstykkelse. "
         "4) Behold parametriske Customizer-variabler oeverst og brug KUN gyldig OpenSCAD 2021-syntaks og engelske variabelnavne. Returner KUN OpenSCAD-koden."
     )
-    detailed_scad = await call_groq_chat([{"role": "user", "content": instr + "\n\n" + req.scad_code}], temperature=0.25, timeout_sec=18.0)
+    detailed_scad = await call_groq_chat([{"role": "user", "content": instr + "\n\n" + req.scad_code}], temperature=0.25, timeout_sec=8.0)
     try:
         return run_openscad(detailed_scad, req.mode, req.dfm_method)
     except HTTPException as e:
@@ -1041,7 +1041,7 @@ async def enhanced_cad_autopilot(req: EnhancedCadReq, request: Request):
         "2) Alle dele SKAL haenge sammen i eet samlet union()-legeme med mindst 1.5 mm overlap i Z/X/Y (0 svaevende dele). "
         "3) Min. 1.8 mm godstykkelse, affasede kanter og hull()-overgange. Returner KUN ren OpenSCAD-kode."
     )
-    enh_scad = await call_groq_chat([{"role": "system", "content": sys_msg}, {"role": "user", "content": f"Prompt: {req.prompt}\nKode:\n{req.scad_code}"}], temperature=0.2, timeout_sec=18.0)
+    enh_scad = await call_groq_chat([{"role": "system", "content": sys_msg}, {"role": "user", "content": f"Prompt: {req.prompt}\nKode:\n{req.scad_code}"}], temperature=0.2, timeout_sec=8.0)
     try:
         res = run_openscad(enh_scad, req.mode, req.dfm_method)
     except HTTPException as e:
@@ -1088,7 +1088,7 @@ async def api_benchmark_speed(request: Request):
     t2 = time.perf_counter()
     groq_ok = False
     try:
-        r = await HTTP_CLIENT.get("https://groq.com", headers={"Authorization": f"Bearer {GROQ_API_KEY}"})
+        r = await HTTP_CLIENT.get("https://groq.com" + "/openai/v1/models", headers={"Authorization": f"Bearer {GROQ_API_KEY}"})
         groq_ok = (r.status_code == 200)
     except Exception:
         pass
