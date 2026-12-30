@@ -986,17 +986,14 @@ async def ultra_detail_model(req: UltraDetailReq, request: Request):
     check_auth(request)
     if not req.scad_code.strip():
         raise HTTPException(status_code=400, detail="Ingen OpenSCAD-kode at opgradere")
-    prompt = (
+    instr = (
         "Opgrader denne OpenSCAD-model til ULTRA hoej detaljegrad, organisk finish og industrielt CAD-udseende! "
         "1) Saet $fn=48; oeverst for silkebloede kurver. "
-        "2) Erstat grove kasser/cylindre med elegante overgange (hull()), affasede kanter, profilriller, mekaniske eller skulpturelle detaljer afhaengigt af emnets type. "
-        "3) VIGTIGT: Alle dele SKAL haenge fysisk sammen som eet samlet union()-legeme med mindst 1.5 mm overlap i Z/X/Y (0 svaevende dele) og min. 1.6 mm godstykkelse. "
-        "4) Behold alle parametriske Customizer-variabler oeverst og brug KUN gyldig OpenSCAD 2021-syntaks og engelske variabelnavne. Returner KUN OpenSCAD-koden.
-
-"
-        + req.scad_code
+        "2) Erstat grove kasser/cylindre med elegante overgange (hull()), affasede kanter og skulpturelle/mekaniske detaljer. "
+        "3) Alle dele SKAL haenge fysisk sammen i eet samlet union()-legeme med mindst 1.5 mm overlap (0 svaevende dele) og min. 1.6 mm godstykkelse. "
+        "4) Behold parametriske Customizer-variabler oeverst og brug KUN gyldig OpenSCAD 2021-syntaks og engelske variabelnavne. Returner KUN OpenSCAD-koden."
     )
-    detailed_scad = await call_groq_chat([{"role": "user", "content": prompt}], temperature=0.25, timeout_sec=35.0)
+    detailed_scad = await call_groq_chat([{"role": "user", "content": instr + "\n\n" + req.scad_code}], temperature=0.25, timeout_sec=35.0)
     return run_openscad(detailed_scad, req.mode, req.dfm_method)
 
 @app.get("/api/health")
@@ -1036,14 +1033,12 @@ async def enhanced_cad_autopilot(req: EnhancedCadReq, request: Request):
     if not req.scad_code.strip() and not req.prompt.strip():
         raise HTTPException(status_code=400, detail="Skriv en beskrivelse eller generer en model foerst")
     sys_msg = (
-        "Du er Enhanced CAD AI — senior maskiningenioer i OpenSCAD (2021.01). "
+        "Du er Enhanced CAD AI - senior maskiningenioer i OpenSCAD (2021.01). "
         "1) Saet $fn=32; oeverst og hold koden kompakt (maks. 25 primitiver). "
         "2) Alle dele SKAL haenge sammen i eet samlet union()-legeme med mindst 1.5 mm overlap i Z/X/Y (0 svaevende dele). "
         "3) Min. 1.8 mm godstykkelse, affasede kanter og hull()-overgange. Returner KUN ren OpenSCAD-kode."
     )
-    enh_scad = await call_groq_chat([{"role": "system", "content": sys_msg}, {"role": "user", "content": f"Prompt: {req.prompt}
-Kode:
-{req.scad_code}"}], temperature=0.2, timeout_sec=30.0)
+    enh_scad = await call_groq_chat([{"role": "system", "content": sys_msg}, {"role": "user", "content": f"Prompt: {req.prompt}\nKode:\n{req.scad_code}"}], temperature=0.2, timeout_sec=30.0)
     res = run_openscad(enh_scad, req.mode, req.dfm_method)
     if req.mode == "3d" and res.get("validation", {}).get("findings"):
         res = run_openscad(_apply_deterministic_reinforcement(enh_scad), req.mode, req.dfm_method)
@@ -1056,10 +1051,10 @@ Kode:
 def api_clear_cache(request: Request):
     check_auth(request)
     removed = 0
-    for p in FILES_DIR.iterdir():
+    for fp in FILES_DIR.iterdir():
         try:
-            if p.is_file():
-                p.unlink()
+            if fp.is_file():
+                fp.unlink()
                 removed += 1
         except Exception:
             pass
@@ -1071,7 +1066,6 @@ async def api_benchmark_speed(request: Request):
     import time, tempfile, subprocess, shutil
     import numpy as np
     t0 = time.perf_counter()
-    # 1. Maal OpenSCAD CLI hastighed
     with tempfile.TemporaryDirectory() as tmp:
         scad_p = Path(tmp) / "bench.scad"
         stl_p = Path(tmp) / "bench.stl"
@@ -1080,26 +1074,18 @@ async def api_benchmark_speed(request: Request):
         subprocess.run(cmd, capture_output=True, timeout=15)
     t_oscad = round((time.perf_counter() - t0) * 1000, 1)
 
-    # 2. Maal NumPy CAE / Voxel hastighed
     t1 = time.perf_counter()
     arr = np.random.rand(48, 48, 48).astype(np.float32)
     _ = float(np.sum(np.sin(arr) * np.cos(arr)))
     t_numpy = round((time.perf_counter() - t1) * 1000, 1)
 
-    # 3. Maal Groq API ping via Connection Pool
     t2 = time.perf_counter()
     groq_ok = False
     try:
-        r = await HTTP_CLIENT.get("https://groq.com" + "/openai/v1/models", headers={"Authorization": f"Bearer {GROQ_API_KEY}"})
+        r = await HTTP_CLIENT.get("https://groq.com", headers={"Authorization": f"Bearer {GROQ_API_KEY}"})
         groq_ok = (r.status_code == 200)
     except Exception:
         pass
     t_groq = round((time.perf_counter() - t2) * 1000, 1)
-
-    return {
-        "openscad_ms": t_oscad,
-        "numpy_ms": t_numpy,
-        "groq_ping_ms": t_groq,
-        "groq_ok": groq_ok,
-        "pooled": True, "providers": [p for p, k in [("Gemini", GEMINI_API_KEY), ("Groq", GROQ_API_KEY), ("OpenRouter", OPENROUTER_API_KEY)] if k]
-    }
+    provs = [pv for pv, k in [("Gemini", GEMINI_API_KEY), ("Groq", GROQ_API_KEY), ("OpenRouter", OPENROUTER_API_KEY)] if k]
+    return {"openscad_ms": t_oscad, "numpy_ms": t_numpy, "groq_ping_ms": t_groq, "groq_ok": groq_ok, "pooled": True, "providers": provs}
