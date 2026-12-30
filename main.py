@@ -1099,7 +1099,7 @@ async def api_benchmark_speed(request: Request):
         scad_p = Path(tmp) / "bench.scad"
         stl_p = Path(tmp) / "bench.stl"
         scad_p.write_text("cube([10,10,10]);", encoding="utf-8")
-        subprocess.run(["openscad", "-o", str(stl_p), str(scad_p)], capture_output=True, timeout=10)
+        subprocess.run(["xvfb-run", "-a", "openscad", "-o", str(stl_p), str(scad_p)], capture_output=True, timeout=15)
     t_oscad = round((time.perf_counter() - t0) * 1000, 1)
 
     # 2. Maal NumPy CAE / Voxel hastighed
