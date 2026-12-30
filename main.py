@@ -11,7 +11,9 @@ from cae import analyze_stl, load_stl_tris
 from test_level_b import run_level_b_suite
 
 load_dotenv("/opt/openscad-cad/.env")
-GROQ_API_KEY = os.getenv("GROQ_API_KEY", "")
+GROQ_API_KEY = os.getenv("GROQ_API_KEY", "").strip()
+GEMINI_API_KEY = os.getenv("GEMINI_API_KEY", "").strip()
+OPENROUTER_API_KEY = os.getenv("OPENROUTER_API_KEY", "").strip()
 CAD_PASSWORD = os.getenv("CAD_PASSWORD", "admin123")
 SECRET_KEY = os.getenv("SECRET_KEY", "fallback-secret").encode()
 GROQ_URL = "https://api.groq.com/openai/v1/chat/completions"
@@ -166,7 +168,7 @@ def ascii_to_scad(grid: str, mode: str, pixel_mm: float = 1.0, base_h: float = 3
 
 async def get_groq_vision_model(client: httpx.AsyncClient) -> str:
     try:
-        r = await client.get("https://groq.com", headers={"Authorization": f"Bearer {GROQ_API_KEY}"})
+        r = await client.get("https://groq.com" + "/openai/v1/models", headers={"Authorization": f"Bearer {GROQ_API_KEY}"})
         if r.status_code == 200:
             ids = [x["id"] for x in r.json().get("data", []) if any(k in x["id"].lower() for k in ("vision", "scout", "maverick", "vl", "multimodal"))]
             if ids:
@@ -183,7 +185,7 @@ async def call_groq_chat(messages: list, temperature: float = 0.2, timeout_sec: 
         for g_mod in ["gemini-2.5-flash", "gemini-2.0-flash"]:
             try:
                 r = await HTTP_CLIENT.post(
-                    "https://googleapis.com",
+                    "https://googleapis.com" + "/v1beta/openai/chat/completions",
                     headers={"Authorization": f"Bearer {GEMINI_API_KEY}"},
                     json={"model": g_mod, "temperature": temperature, "messages": messages},
                     timeout=timeout_sec
@@ -225,7 +227,7 @@ async def call_groq_chat(messages: list, temperature: float = 0.2, timeout_sec: 
         for or_mod in ["qwen/qwen-2.5-coder-32b-instruct:free", "meta-llama/llama-3.3-70b-instruct:free"]:
             try:
                 r = await HTTP_CLIENT.post(
-                    "https://openrouter.ai",
+                    "https://openrouter.ai" + "/api/v1/chat/completions",
                     headers={"Authorization": f"Bearer {OPENROUTER_API_KEY}", "HTTP-Referer": "https://openscad-cad.local"},
                     json={"model": or_mod, "temperature": temperature, "messages": messages},
                     timeout=timeout_sec
@@ -1110,7 +1112,7 @@ async def api_benchmark_speed(request: Request):
     t2 = time.perf_counter()
     groq_ok = False
     try:
-        r = await HTTP_CLIENT.get("https://groq.com", headers={"Authorization": f"Bearer {GROQ_API_KEY}"})
+        r = await HTTP_CLIENT.get("https://groq.com" + "/openai/v1/models", headers={"Authorization": f"Bearer {GROQ_API_KEY}"})
         groq_ok = (r.status_code == 200)
     except Exception:
         pass
