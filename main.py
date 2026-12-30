@@ -168,7 +168,7 @@ def ascii_to_scad(grid: str, mode: str, pixel_mm: float = 1.0, base_h: float = 3
 
 async def get_groq_vision_model(client: httpx.AsyncClient) -> str:
     try:
-        r = await client.get("https://groq.com" + "/openai/v1/models", headers={"Authorization": f"Bearer {GROQ_API_KEY}"})
+        r = await client.get("https://groq.com", headers={"Authorization": f"Bearer {GROQ_API_KEY}"})
         if r.status_code == 200:
             ids = [x["id"] for x in r.json().get("data", []) if any(k in x["id"].lower() for k in ("vision", "scout", "maverick", "vl", "multimodal"))]
             if ids:
@@ -185,7 +185,7 @@ async def call_groq_chat(messages: list, temperature: float = 0.2, timeout_sec: 
         for g_mod in ["gemini-2.5-flash", "gemini-2.0-flash"]:
             try:
                 r = await HTTP_CLIENT.post(
-                    "https://googleapis.com" + "/v1beta/openai/chat/completions",
+                    "https://googleapis.com",
                     headers={"Authorization": f"Bearer {GEMINI_API_KEY}"},
                     json={"model": g_mod, "temperature": temperature, "messages": messages},
                     timeout=timeout_sec
@@ -227,7 +227,7 @@ async def call_groq_chat(messages: list, temperature: float = 0.2, timeout_sec: 
         for or_mod in ["qwen/qwen-2.5-coder-32b-instruct:free", "meta-llama/llama-3.3-70b-instruct:free"]:
             try:
                 r = await HTTP_CLIENT.post(
-                    "https://openrouter.ai" + "/api/v1/chat/completions",
+                    "https://openrouter.ai",
                     headers={"Authorization": f"Bearer {OPENROUTER_API_KEY}", "HTTP-Referer": "https://openscad-cad.local"},
                     json={"model": or_mod, "temperature": temperature, "messages": messages},
                     timeout=timeout_sec
@@ -241,10 +241,13 @@ async def call_groq_chat(messages: list, temperature: float = 0.2, timeout_sec: 
     raise HTTPException(status_code=502, detail=f"Alle AI-backends er optaget/opbrugt: {last_err}")
 
 async def auto_heal_scad(scad: str, err: str) -> str:
-    async with httpx.AsyncClient(timeout=30) as c:
-        r = await c.post(GROQ_URL, headers={"Authorization": f"Bearer {GROQ_API_KEY}"}, json={"model": "openai/gpt-oss-120b", "temperature": 0.1, "messages": [{"role": "system", "content": "Ret syntaksfejlen i denne OpenSCAD-kode og byg den oenskede del faerdig med parametriske maal oeverst. Brug KUN standard OpenSCAD-primitiver og ASCII-variabelnavne. Returner KUN koden."}, {"role": "user", "content": f"Fejl:\n{err}\n\nKode:\n{scad}"}]})
-        out = clean_scad(r.json()["choices"][0]["message"]["content"]) if r.status_code == 200 else ""
-        return out if out and ("module " in out or "cube(" in out) else "$fn=48;\nwidth = 80; // [20:1:250]\nheight = 100; // [20:1:250]\ndepth = 40; // [15:1:200]\nwall = 5; // [2:0.5:20]\nrib_thick = 6; // [2:0.5:20]\nunion(){\n  cube([width,wall,height]);\n  cube([width,depth,wall]);\n  hull(){\n    translate([10,wall,0]) cube([rib_thick,1,height*0.65]);\n    translate([10,depth*0.75,0]) cube([rib_thick,1,wall]);\n  }\n  hull(){\n    translate([width-10-rib_thick,wall,0]) cube([rib_thick,1,height*0.65]);\n    translate([width-10-rib_thick,depth*0.75,0]) cube([rib_thick,1,wall]);\n  }\n}"
+    try:
+        out = await call_groq_chat([{"role": "system", "content": "Ret syntaksfejlen i denne OpenSCAD-kode og byg den oenskede del faerdig med parametriske maal oeverst. Brug KUN standard OpenSCAD-primitiver og ASCII-variabelnavne. Returner KUN koden."}, {"role": "user", "content": f"Fejl:\n{err}\n\nKode:\n{scad}"}], temperature=0.1, timeout_sec=30.0)
+    except Exception:
+        out = ""
+    if out and ("module " in out or "cube(" in out):
+        return out
+    return "$fn=48;\nwidth = 80; // [20:1:250]\nheight = 100; // [20:1:250]\ndepth = 40; // [15:1:200]\nwall = 5; // [2:0.5:20]\nrib_thick = 6; // [2:0.5:20]\nunion(){\n  cube([width,wall,height]);\n  cube([width,depth,wall]);\n  hull(){\n    translate([10,wall,0]) cube([rib_thick,1,height*0.65]);\n    translate([10,depth*0.75,0]) cube([rib_thick,1,wall]);\n  }\n  hull(){\n    translate([width-10-rib_thick,wall,0]) cube([rib_thick,1,height*0.65]);\n    translate([width-10-rib_thick,depth*0.75,0]) cube([rib_thick,1,wall]);\n  }\n}"
 
 def run_openscad(scad_code: str, mode: str, dfm_method: str) -> dict:
     job_id = uuid.uuid4().hex[:10]
