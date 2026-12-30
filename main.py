@@ -168,7 +168,7 @@ def ascii_to_scad(grid: str, mode: str, pixel_mm: float = 1.0, base_h: float = 3
 
 async def get_groq_vision_model(client: httpx.AsyncClient) -> str:
     try:
-        r = await client.get("https://groq.com" + "/openai/v1/models", headers={"Authorization": f"Bearer {GROQ_API_KEY}"})
+        r = await client.get("https://api." + "https://groq.com", headers={"Authorization": f"Bearer {GROQ_API_KEY}"})
         if r.status_code == 200:
             ids = [x["id"] for x in r.json().get("data", []) if any(k in x["id"].lower() for k in ("vision", "scout", "maverick", "vl", "multimodal"))]
             if ids:
@@ -185,7 +185,7 @@ async def call_groq_chat(messages: list, temperature: float = 0.2, timeout_sec: 
         for g_mod in ["gemini-2.5-flash", "gemini-2.0-flash"]:
             try:
                 r = await HTTP_CLIENT.post(
-                    "https://googleapis.com" + "/v1beta/openai/chat/completions",
+                    "https://generativelanguage." + "https://googleapis.com",
                     headers={"Authorization": f"Bearer {GEMINI_API_KEY}"},
                     json={"model": g_mod, "temperature": temperature, "messages": messages},
                     timeout=timeout_sec
@@ -227,7 +227,7 @@ async def call_groq_chat(messages: list, temperature: float = 0.2, timeout_sec: 
         for or_mod in ["openrouter/free", "qwen/qwen3-coder:free"]:
             try:
                 r = await HTTP_CLIENT.post(
-                    "https://openrouter.ai" + "/api/v1/chat/completions",
+                    "https://openrouter." + "ai/api/v1/chat/completions",
                     headers={"Authorization": f"Bearer {OPENROUTER_API_KEY}", "HTTP-Referer": "https://openscad-cad.local"},
                     json={"model": or_mod, "temperature": temperature, "messages": messages},
                     timeout=timeout_sec
@@ -936,7 +936,8 @@ def _merge_stl_islands_deterministic(src_stl: Path, overlap_mm: float = 1.5) -> 
     return {"merged": True, "islands": len(uniq_r), "tris": out_tris}
 
 class MergeFloatingReq(BaseModel):
-    scad_code: str
+    scad_code: str = ""
+    job_id: str = ""
     overlap_mode: str = "golden"
     mode: str = "3d"
     dfm_method: str = "fdm"
@@ -948,7 +949,9 @@ async def merge_floating_parts(req: MergeFloatingReq, request: Request):
         raise HTTPException(status_code=400, detail="Ingen OpenSCAD-kode at samle")
     import struct, numpy as np
     m_imp = re.search(r'import\("([a-f0-9]{10}(?:_orig)?\.stl)"', req.scad_code)
-    if m_imp:
+    if req.job_id and (FILES_DIR / f"{req.job_id}.stl").exists():
+        src_stl = FILES_DIR / f"{req.job_id}.stl"
+    elif m_imp:
         src_stl = FILES_DIR / m_imp.group(1)
     else:
         tmp_res = run_openscad(clean_scad(req.scad_code), "3d", req.dfm_method)
@@ -1088,7 +1091,7 @@ async def api_benchmark_speed(request: Request):
     t2 = time.perf_counter()
     groq_ok = False
     try:
-        r = await HTTP_CLIENT.get("https://groq.com" + "/openai/v1/models", headers={"Authorization": f"Bearer {GROQ_API_KEY}"})
+        r = await HTTP_CLIENT.get("https://api." + "https://groq.com", headers={"Authorization": f"Bearer {GROQ_API_KEY}"})
         groq_ok = (r.status_code == 200)
     except Exception:
         pass
