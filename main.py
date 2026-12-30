@@ -405,9 +405,14 @@ async def generate_sketch(request: Request, file: UploadFile = File(...), prompt
     return run_openscad(scad, mode, dfm_method)
 
 @app.post("/api/render")
-def render_code(req: RenderReq, request: Request):
+async def render_code(req: RenderReq, request: Request):
     check_auth(request)
-    return run_openscad(clean_scad(req.scad_code), req.mode, req.dfm_method)
+    scad = clean_scad(req.scad_code)
+    try:
+        return run_openscad(scad, req.mode, req.dfm_method)
+    except HTTPException as e:
+        healed = clean_scad(await auto_heal_scad(scad, str(e.detail)))
+        return run_openscad(healed, req.mode, req.dfm_method)
 
 @app.get("/files/{filename}")
 def get_file(filename: str, request: Request):
