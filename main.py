@@ -177,31 +177,66 @@ async def get_groq_vision_model(client: httpx.AsyncClient) -> str:
 
 
 async def call_groq_chat(messages: list, temperature: float = 0.2, timeout_sec: float = 35.0) -> str:
-    models = [
-        "openai/gpt-oss-120b",
-        "llama-3.3-70b-versatile",
-        "meta-llama/llama-4-maverick-17b-128e-instruct",
-        "qwen/qwen3-32b",
-        "llama-3.1-8b-instant"
-    ]
     last_err = ""
-    for mid in models:
-        try:
-            r = await HTTP_CLIENT.post(
-                GROQ_URL,
-                headers={"Authorization": f"Bearer {GROQ_API_KEY}"},
-                json={"model": mid, "temperature": temperature, "messages": messages},
-                timeout=timeout_sec
-            )
-            if r.status_code == 200:
-                return clean_scad(r.json()["choices"][0]["message"]["content"])
-            last_err = f"({r.status_code}) {r.text[:160]}"
-            if r.status_code in (429, 404, 400):
-                continue
-            break
-        except Exception as ex:
-            last_err = str(ex)
-    raise HTTPException(status_code=502, detail=f"Alle Groq AI-modeller er optaget/opbrugt for i dag: {last_err}")
+    # 1) Google Gemini (Gratis tier via Google AI Studio - OpenAI-kompatibelt endpoint)
+    if GEMINI_API_KEY:
+        for g_mod in ["gemini-2.5-flash", "gemini-2.0-flash"]:
+            try:
+                r = await HTTP_CLIENT.post(
+                    "https://googleapis.com",
+                    headers={"Authorization": f"Bearer {GEMINI_API_KEY}"},
+                    json={"model": g_mod, "temperature": temperature, "messages": messages},
+                    timeout=timeout_sec
+                )
+                if r.status_code == 200:
+                    return clean_scad(r.json()["choices"][0]["message"]["content"])
+                last_err = f"Gemini {g_mod} ({r.status_code}): {r.text[:140]}"
+            except Exception as ex:
+                last_err = f"Gemini fejl: {ex}"
+
+    # 2) Groq Cloud (5 separate model-kvoter)
+    if GROQ_API_KEY:
+        groq_models = [
+            "openai/gpt-oss-120b",
+            "llama-3.3-70b-versatile",
+            "meta-llama/llama-4-maverick-17b-128e-instruct",
+            "qwen/qwen3-32b",
+            "llama-3.1-8b-instant"
+        ]
+        for mid in groq_models:
+            try:
+                r = await HTTP_CLIENT.post(
+                    GROQ_URL,
+                    headers={"Authorization": f"Bearer {GROQ_API_KEY}"},
+                    json={"model": mid, "temperature": temperature, "messages": messages},
+                    timeout=timeout_sec
+                )
+                if r.status_code == 200:
+                    return clean_scad(r.json()["choices"][0]["message"]["content"])
+                last_err = f"Groq {mid} ({r.status_code}): {r.text[:140]}"
+                if r.status_code in (429, 404, 400):
+                    continue
+                break
+            except Exception as ex:
+                last_err = f"Groq fejl: {ex}"
+
+    # 3) OpenRouter Free Coding Models
+    if OPENROUTER_API_KEY:
+        for or_mod in ["qwen/qwen-2.5-coder-32b-instruct:free", "meta-llama/llama-3.3-70b-instruct:free"]:
+            try:
+                r = await HTTP_CLIENT.post(
+                    "https://openrouter.ai",
+                    headers={"Authorization": f"Bearer {OPENROUTER_API_KEY}", "HTTP-Referer": "https://openscad-cad.local"},
+                    json={"model": or_mod, "temperature": temperature, "messages": messages},
+                    timeout=timeout_sec
+                )
+                if r.status_code == 200:
+                    return clean_scad(r.json()["choices"][0]["message"]["content"])
+                last_err = f"OpenRouter {or_mod} ({r.status_code}): {r.text[:140]}"
+            except Exception as ex:
+                last_err = f"OpenRouter fejl: {ex}"
+
+    raise HTTPException(status_code=502, detail=f"Alle AI-backends er optaget/opbrugt: {last_err}")
 
 async def auto_heal_scad(scad: str, err: str) -> str:
     async with httpx.AsyncClient(timeout=30) as c:
@@ -1086,5 +1121,5 @@ async def api_benchmark_speed(request: Request):
         "numpy_ms": t_numpy,
         "groq_ping_ms": t_groq,
         "groq_ok": groq_ok,
-        "pooled": True
+        "pooled": True, "providers": [p for p, k in [("Gemini", GEMINI_API_KEY), ("Groq", GROQ_API_KEY), ("OpenRouter", OPENROUTER_API_KEY)] if k]
     }
