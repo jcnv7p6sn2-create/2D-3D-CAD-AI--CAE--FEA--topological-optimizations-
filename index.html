@@ -617,7 +617,7 @@ function showStl(url, isBrass) {
     geom.rotateX(-Math.PI / 2); geom.computeBoundingBox();
     const bb = geom.boundingBox;
     geom.translate(-(bb.min.x + bb.max.x) * 0.5, -bb.min.y, -(bb.min.z + bb.max.z) * 0.5);
-    geom.computeVertexNormals(); capMesh = null;
+    geom.computeVertexNormals(); ctx.scene.children.filter(c => c.userData?.isCapPlane).forEach(c => ctx.scene.remove(c)); capMesh = null;
     const dfmTxt = document.getElementById('dfmBox')?.textContent || '';
     const isInvalidWall = /inf|NaN|Min\. væg: 0\.0/i.test(dfmTxt);
     const hasVCol = !!geom.attributes.color && !isInvalidWall;
@@ -664,7 +664,7 @@ window.runToggleSlice = () => { sliceOn = !sliceOn; document.getElementById('btn
 window.applySliceNow = () => {
   const ctx = window._cadThree; if (!ctx?.scene) return;
   if (ctx.renderer) ctx.renderer.localClippingEnabled = sliceOn;
-  if (capMesh) { ctx.scene.remove(capMesh); capMesh = null; }
+  ctx.scene.children.filter(c => c.userData?.isCapPlane).forEach(c => ctx.scene.remove(c)); capMesh = null;
   const box = new THREE.Box3(); ctx.scene.traverse(o => { if (o.type === 'Mesh' && o.geometry && !o.userData?.isCapPlane) box.expandByObject(o); });
   if (box.isEmpty()) return;
   const flip = document.getElementById('sliceFlip')?.checked ? -1 : 1, t = slicePct / 100.0;

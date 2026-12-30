@@ -461,6 +461,8 @@ def save_review(req: ReviewReq, request: Request):
     return {"ok": True, "logged": entry}
 
 def _apply_deterministic_reinforcement(scad: str) -> str:
+    if 'import("' in scad:
+        return scad + '\n// Auto-forstaerk: STL-geometri bevaret intakt (ingen fladtrykning)\n' 
     def _bump(match):
         name, val, rest = match.group(1), float(match.group(2)), match.group(3)
         if any(k in name.lower() for k in ("wall", "thick", "base", "rib", "shell", "flange")):
