@@ -526,7 +526,7 @@ window.undoLastStep = () => {
   window._currentSnap = prev;
   const ub = document.getElementById('btnUndo');
   if (ub) { ub.disabled = window._undoStack.length === 0; ub.textContent = 'Fortryd (' + window._undoStack.length + ')'; }
-  updateMeta(prev, false, true);
+  updateMeta(prev, !!prev._wasBrass, true);
 };
 
 window.runSpeedBenchmark = async () => {
@@ -636,6 +636,7 @@ function getJid() {
 }
 
 function updateMeta(d, isBrass, skipUndo) {
+  if (d) d._wasBrass = !!isBrass;
   if (!skipUndo) pushUndo(d);
   if (isBrass) { window._isBrassOptimized = true; const rb = document.getElementById('btnResetOrig'); if (rb) rb.style.display = 'inline-block'; }
   else if (!window._isBrassOptimized) { window._origModelSnap = d; }
@@ -688,7 +689,7 @@ async function postJson(url, bodyObj, btnId, busyTxt, onOk) {
 window.runMergeFloating = (ovMode = 'golden') => {
   const scad = document.querySelector('textarea.mono')?.value || ''; if (!scad.trim()) return alert('Generér eller indlæs en 3D-model først.');
   window.plcStep('MERGE'); window.markWizardStep('A', 2);
-  return postJson('/api/merge-floating', { scad_code: scad, overlap_mode: ovMode, mode: '3d', dfm_method: document.querySelector('select')?.value || 'fdm' }, ovMode === 'touch' ? 'btnMergeTouch' : 'btnMergeGolden', ovMode === 'touch' ? 'Samler...' : 'Gyldent snit...', d => updateMeta(d, false));
+  return postJson('/api/merge-floating', { scad_code: scad, overlap_mode: ovMode, mode: '3d', dfm_method: document.querySelector('select')?.value || 'fdm' }, ovMode === 'touch' ? 'btnMergeTouch' : 'btnMergeGolden', ovMode === 'touch' ? 'Samler...' : 'Gyldent snit...', d => updateMeta(d, window._isBrassOptimized));
 };
 window.runEnhancedCad = () => {
   const scad = document.querySelector('textarea.mono')?.value || '', pr = document.querySelector('textarea:not(.mono)')?.value || '';

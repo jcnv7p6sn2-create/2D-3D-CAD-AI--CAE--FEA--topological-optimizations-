@@ -263,7 +263,7 @@ def run_openscad(scad_code: str, mode: str, dfm_method: str) -> dict:
     if proc.returncode != 0 or not out_file.exists():
         raise HTTPException(status_code=400, detail=f"OpenSCAD fejl:\n{proc.stderr or proc.stdout}")
     dfm_map = {
-        "fdm": "FDM 3D-print: +0,20 mm hultolerance og maks. 45Â° overhÃ¦ng uden support.",
+        "fdm": "FDM 3D-print: +0,20 mm hultolerance og maks. 45° overhæng uden support.",
         "laser": "LaserskÃ¦ring (2D SVG): TilfÃ¸j ca. 0,15 mm kerf-kompensation i skÃ¦resoftware.",
         "cnc": "CNC-frÃ¦sning: Brug dogbone/fillet i indvendige hjÃ¸rner (min. frÃ¦serradius)."
     }
@@ -276,7 +276,7 @@ def run_openscad(scad_code: str, mode: str, dfm_method: str) -> dict:
             "is_watertight": cae_res["is_watertight"], "min_wall_mm": cae_res["min_wall_mm"],
             "findings": cae_res["findings"]
         }
-        notes.append(f"Mesh klar: {round(out_file.stat().st_size / 1024, 1)} KB STL | Min. vÃ¦g: {cae_res['min_wall_mm']} mm | VandtÃ¦t: {'Ja' if cae_res['is_watertight'] else 'NEJ'}")
+        notes.append(f"Mesh klar: {round(out_file.stat().st_size / 1024, 1)} KB STL | Min. væg: {cae_res['min_wall_mm']} mm | Vandtæt: {'Ja' if cae_res['is_watertight'] else 'NEJ'}")
     return {
         "job_id": job_id, "ext": ext, "scad_code": scad_code,
         "scad_url": f"/files/{job_id}.scad", "model_url": f"/files/{job_id}.{ext}",
