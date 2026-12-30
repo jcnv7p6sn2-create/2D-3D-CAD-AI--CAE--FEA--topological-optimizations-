@@ -168,7 +168,7 @@ def ascii_to_scad(grid: str, mode: str, pixel_mm: float = 1.0, base_h: float = 3
 
 async def get_groq_vision_model(client: httpx.AsyncClient) -> str:
     try:
-        r = await client.get("https://https://groq.com/openai/v1/models", headers={"Authorization": f"Bearer {GROQ_API_KEY}"})
+        r = await client.get("https://groq.com/openai/v1/models", headers={"Authorization": f"Bearer {GROQ_API_KEY}"})
         if r.status_code == 200:
             ids = [x["id"] for x in r.json().get("data", []) if any(k in x["id"].lower() for k in ("vision", "scout", "maverick", "vl", "multimodal"))]
             if ids:
@@ -185,7 +185,7 @@ async def call_groq_chat(messages: list, temperature: float = 0.2, timeout_sec: 
         for g_mod in ["gemini-2.5-flash", "gemini-2.0-flash"]:
             try:
                 r = await HTTP_CLIENT.post(
-                    "https://https://googleapis.com/v1beta/openai/chat/completions",
+                    "https://googleapis.com/v1beta/openai/chat/completions",
                     headers={"Authorization": f"Bearer {GEMINI_API_KEY}"},
                     json={"model": g_mod, "temperature": temperature, "messages": messages},
                     timeout=timeout_sec
@@ -1103,7 +1103,7 @@ async def api_benchmark_speed(request: Request):
     t2 = time.perf_counter()
     groq_ok = False
     try:
-        r = await HTTP_CLIENT.get("https://https://groq.com/openai/v1/models", headers={"Authorization": f"Bearer {GROQ_API_KEY}"})
+        r = await HTTP_CLIENT.get("https://groq.com/openai/v1/models", headers={"Authorization": f"Bearer {GROQ_API_KEY}"})
         groq_ok = (r.status_code == 200)
     except Exception:
         pass

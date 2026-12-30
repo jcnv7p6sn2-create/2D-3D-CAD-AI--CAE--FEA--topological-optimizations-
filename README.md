@@ -1,36 +1,35 @@
-# 3D-DFM CAD/CAE AI
+# 3D-DFM CAD/CAE/CAM AI Workbench (Level A–E)
 
-Et web-baseret parametrisk CAD-, CAE- og Design for Manufacturing (DFM)-værksted til hurtig 3D-modellering, reverse engineering, strukturel FEA-forstærkning og vægtoptimering til lasersintring i metal (DMLS).
+Et komplet browserbaseret ingeniør- og produktionsværksted til parametrisk 3D/2D CAD, Reverse Engineering, DFM-validering, FEA-spændingsanalyse, DMLS-gitteroptimering og CAM-klargøring.
 
-## Hovedfunktioner
+---
 
-• Multi-modal CAD-generering: Opret parametriske 3D-modeller (.STL) og 2D-skærefiler (.SVG) ud fra tekstbeskrivelser, målfastlægning (Mating), skydelære-mål, håndskitser/fotos eller Pixel/ASCII-gitter.
-• Reverse Engineering (.STL & Foto): Indlæs eksisterende .STL-filer 1:1 med automatisk opmåling af dimensioner, volumen, godstykkelse og topologi.
-• Level-A Deterministisk Geometri- & DFM-validering:
-	• Automatisk kontrol af vandtæthed (GEOM-001), degenererede trekanter (GEOM-002), normalretning (GEOM-003), byggemål (DFM-DIM-001/002) og minimum godstykkelse (DFM-WALL-001).
-	• Understøtter procesregler for FDM 3D-print, Laserskæring (2D), CNC-fræsning og DMLS Messing (Lasersintring).
-	• Sporbar audit-logning af ingeniørgodkendelser (/api/review) med SHA-256 geometri-hash.
-• CAE Spændingsanalyse (FEA) & Auto-forstærkning: Beregner spænding (MPa) og sikkerhedsfaktor (FoS) under last og tilføjer automatisk forstærkningsribber (gussets) og øget godstykkelse ved FoS < 2.5.
-• Vægtoptimering til DMLS Messing (3D Gyroid-gitter):
-	• Bevarer en solid 1,5 mm yderskal og udfylder større sammenhængende indre rum (styret af volumenprocent-slider) med en selvbærende 3D Gyroid-gitterstruktur (>= 0,8 mm vægtykkelse).
-	• Borer automatisk Ø 4,5 mm drænhuller i bunden af hvert gitterrum til udtømning af løst metalpulver.
-	• Eksporterer farvekodet .STL (messing yderskal, SolidWorks-blå hulrumsvægge og smaragdgrønt gitter).
-• Interaktivt SolidWorks-inspireret 3D-værksted: Understøtter Trackball-kamera, 3D-mus (WebHID), PBR-metalbelysning samt realtids tværsnit langs X-, Y- og Z-plan (0–100%).
+## Arkitektur & Funktionsniveauer (Level A → Level E)
 
-## Teknisk Arkitektur
+### Level-A: Deterministisk Geometri- & DFM-Validering (`cae.py`)
+* **Topologi & Vandtæthed:** Kontrollerer lukkede skaller (`GEOM-001`), degenererede trekanter (`GEOM-002`) og normalretning (`GEOM-003`).
+* **Processpecifik DFM:** Validerer godstykkelse (`DFM-WALL-001`) og byggevolumen (`DFM-DIM-001/002`) for **FDM 3D-print**, **2D Laserskæring (SVG)**, **CNC-fræsning** og **DMLS Messing**.
 
-• Backend: Python, FastAPI, NumPy, Pillow, OpenSCAD CLI.
-• Frontend: Vanilla HTML5/CSS3, Three.js (STLLoader, TrackballControls, lokal clipping).
-• Valideringsramme: Bygget efter struktureret Level-A/B/C valideringsplan med deterministiske regel-tjek og obligatorisk menneskelig ingeniørgennemgang (human-in-the-loop).
+### Level-B: Syntetiske Benchmarks & Regressionstest (`test_level_b.py`)
+* Indbygget benchmark-suite med **5 deterministiske testcases (`LB-01` til `LB-05`)**, som verificerer vandtæthed, åbne skaller, omvendte normaler, DMLS minimumsvæg (`0,8 mm`) og strukturel sikkerhedsfaktor (`FoS`).
 
-Installation og Kørsel
+### Level-C: Produktionscertifikat & Audit Trail
+* **1-sides A4 PDF-certifikat:** Genererer live 3D-screenshot, dimensioner, volumen/masse, `FoS`, Level-A/B status og digital ingeniørsignatur.
+* **Audit Log (`audit_reviews.jsonl`):** Sporbar logning af ingeniørens godkendelser knyttet til geometriens SHA-256 hash.
 
-1. Krav på server: Python 3.10+, openscad CLI installeret i PATH samt numpy, fastapi, uvicorn, httpx, pillow og python-dotenv.
-2. Konfiguration: Opret .env i rodmappen med GROQ_API_KEY, CAD_PASSWORD og SECRET_KEY.
-3. Start server:
-   ```bash
-   uvicorn main:app --host 127.0.0.1 --port 8080
-   ```
+### Level-D: Runtime Watchdog, PLC Interlocks & Multi-Provider AI Router (`main.py`)
+* **IEC 61131-3 Ladder Debug Console:** Realtidsovervågning af API, OpenSCAD CLI, mesh-lås og fri diskplads (`RUN [OK]`).
+* **Multi-Provider AI Router + Connection Pooling:** Asynkron `HTTP_CLIENT` pool med automatisk fallback mellem **Google Gemini**, **Groq Cloud (5-modellers kæde)** og **OpenRouter Free**.
+* **Geometrisk Samling & Detaljering:** Deterministisk NumPy-samling af svævende dele (`0,0 mm` kant-til-kant eller **Gyldent Snit Overlap `φ = 1,618 mm`**), *Enhanced CAD AI* og *Ultra Detail*.
 
+### Level-E: Manufacturing, CAM & Værkstedseksport
+* **6-vejs Auto-Orientering (`/api/level-e-orient`):** Evaluerer `±X, ±Y, ±Z` byggevinkler for mindst overhæng (`> 45°`), lavest Z-højde og størst kontaktflade mod byggepladen.
+* **DKK Lommeregner (`/api/level-e-quote`):** Beregner materiale (gram), maskintid (minutter) og estimeret stykpris i **DKK** for FDM (PLA/PETG), CNC (Alu 6061) og DMLS (Messing).
+* **1-kliks `.zip` Produktionspakke (`/api/level-e-package/{job_id}`):** Samler færdig `.stl`, parametrisk `.scad`, Level-C certifikat, Level-E manifest og værksteds-README i én `.zip`-fil.
 
-Lavet med Google Gemini og kører på Google Ubuntu Cloud
+---
+
+## Teknisk Stack
+* **Backend:** Python 3, FastAPI, Uvicorn, NumPy, HTTPX (Connection Pool), Pillow, OpenSCAD CLI (`2021.01`).
+* **Frontend:** HTML5, SolidWorks-inspireret CSS, Three.js (Trackball 3D, X/Y/Z tværsnit, FEA-heatmap), WebHID 3D-mus og jsPDF.
+* **Drift:** Linux `systemd` (`openscad-cad.service`) bag Nginx reverse proxy.
