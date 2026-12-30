@@ -946,38 +946,35 @@ async def merge_floating_parts(req: MergeFloatingReq, request: Request):
     check_auth(request)
     if not req.scad_code.strip():
         raise HTTPException(status_code=400, detail="Ingen OpenSCAD-kode at samle")
-    # Deterministisk STL-samling hvis modellen er en importeret STL-fil
+    import struct, numpy as np
     m_imp = re.search(r'import\("([a-f0-9]{10}(?:_orig)?\.stl)"', req.scad_code)
     if m_imp:
-        import struct, numpy as np
         src_stl = FILES_DIR / m_imp.group(1)
-        if not src_stl.exists():
-            raise HTTPException(status_code=404, detail="STL-fil ikke fundet")
-        ov_mm = 0.0 if req.overlap_mode == "touch" else 1.618
-        res_m = _merge_stl_islands_deterministic(src_stl, overlap_mm=ov_mm)
-        all_t = res_m["tris"]
-        jid = uuid.uuid4().hex[:10]
-        out_stl = FILES_DIR / f"{jid}.stl"
-        buf = bytearray(b"Deterministic Merged STL".ljust(80, b"\x00") + struct.pack("<I", len(all_t)))
-        rec = np.zeros((len(all_t), 50), dtype=np.uint8)
-        vc = np.cross(all_t[:,1]-all_t[:,0], all_t[:,2]-all_t[:,0])
-        vn = vc / np.maximum(np.linalg.norm(vc, axis=1, keepdims=True), 1e-9)
-        rec[:,0:12] = np.frombuffer(vn.astype(np.float32).tobytes(), dtype=np.uint8).reshape(len(all_t),12)
-        rec[:,12:48] = np.frombuffer(all_t.tobytes(), dtype=np.uint8).reshape(len(all_t),36)
-        buf.extend(rec.tobytes()); out_stl.write_bytes(bytes(buf))
-        new_scad = f'// Deterministisk samlet STL ({res_m["islands"]} dele -> 1 samlet emne med 1,5 mm overlap)\nscale_x = 1.00; // [0.50:0.01:2.00]\nscale_y = 1.00; // [0.50:0.01:2.00]\nscale_z = 1.00; // [0.50:0.01:2.00]\nscale([scale_x, scale_y, scale_z]) import("{jid}.stl", convexity=10);\n'
-        (FILES_DIR / f"{jid}.scad").write_text(new_scad, encoding="utf-8")
-        info = analyze_stl(str(out_stl), load_kg=5.0, material="PLA", dfm_method=req.dfm_method)
-        msg = f"Deterministisk STL-samling: {res_m['islands']} adskilte dele trukket sammen med {ov_mm:.3f} mm overlap ({req.overlap_mode})!" if res_m["merged"] else "Deterministisk tjek: Emnet består allerede af 1 sammenhængende del (0 svævende øer)."
-        return {"job_id": jid, "ext": "stl", "scad_code": new_scad, "scad_url": f"/files/{jid}.scad", "model_url": f"/files/{jid}.stl", "params": extract_params(new_scad), "dfm_notes": [msg], "validation": {"findings": info["findings"], "geometry_hash": info["geometry_hash"], "is_watertight": info["is_watertight"], "min_wall_mm": info["min_wall_mm"]}}
-    prompt = (
-        "Analyser denne OpenSCAD-kode og find eventuelle svaevende eller adskilte dele. "
-        "Juster translate()-koordinaterne saa ALLE dele haenger fysisk sammen i eet samlet union()-legeme (0 svaevende dele). Brug " + ("praecis kant-til-kant beroering (0.0 mm overlap)" if req.overlap_mode == "touch" else "Det Gyldne Snit (phi = 1.618): lad delene overlappe med 1.618 mm eller 16.18% af emnets mindste tvaermaal") + ". "
-        "Behold alle parametriske Customizer-variabler oeverst og brug KUN gyldig OpenSCAD 2021-syntaks og engelske variabelnavne. Returner KUN OpenSCAD-koden.\n\n"
-        + req.scad_code
-    )
-    fixed_scad = await call_groq_chat([{"role": "user", "content": prompt}], temperature=0.1, timeout_sec=18.0)
-    return run_openscad(fixed_scad, req.mode, req.dfm_method)
+    else:
+        tmp_res = run_openscad(clean_scad(req.scad_code), "3d", req.dfm_method)
+        src_stl = FILES_DIR / f"{tmp_res['job_id']}.stl"
+    if not src_stl.exists():
+        raise HTTPException(status_code=404, detail="STL-fil ikke fundet")
+
+    ov_mm = 0.0 if req.overlap_mode == "touch" else 1.618
+    res_m = _merge_stl_islands_deterministic(src_stl, overlap_mm=ov_mm)
+    all_t = res_m["tris"]
+    jid = uuid.uuid4().hex[:10]
+    out_stl = FILES_DIR / f"{jid}.stl"
+    buf = bytearray(b"Deterministic Merged STL".ljust(80, b"\x00") + struct.pack("<I", len(all_t)))
+    rec = np.zeros((len(all_t), 50), dtype=np.uint8)
+    vc = np.cross(all_t[:,1]-all_t[:,0], all_t[:,2]-all_t[:,0])
+    vn = vc / np.maximum(np.linalg.norm(vc, axis=1, keepdims=True), 1e-9)
+    rec[:,0:12] = np.frombuffer(vn.astype(np.float32).tobytes(), dtype=np.uint8).reshape(len(all_t),12)
+    rec[:,12:48] = np.frombuffer(all_t.tobytes(), dtype=np.uint8).reshape(len(all_t),36)
+    buf.extend(rec.tobytes()); out_stl.write_bytes(bytes(buf))
+
+    new_scad = f'// Samlet ({res_m["islands"]} dele -> 1 emne, overlap {ov_mm:.3f} mm)\nscale_x = 1.00; // [0.50:0.01:2.00]\nscale_y = 1.00; // [0.50:0.01:2.00]\nscale_z = 1.00; // [0.50:0.01:2.00]\nscale([scale_x, scale_y, scale_z]) import("{jid}.stl", convexity=10);\n'
+    (FILES_DIR / f"{jid}.scad").write_text(new_scad, encoding="utf-8")
+    info = analyze_stl(str(out_stl), load_kg=5.0, material="PLA", dfm_method=req.dfm_method)
+    lbl = "Kant-til-kant samling (0,0 mm)" if req.overlap_mode == "touch" else "Gyldent Snit Overlap (phi = 1,618 mm)"
+    msg = f"{lbl}: {res_m['islands']} adskilte dele trukket sammen til 1 samlet emne!" if res_m["merged"] else f"{lbl}: Emnet er allerede 1 sammenhaengende del (0 svaevende oeer)."
+    return {"job_id": jid, "ext": "stl", "scad_code": new_scad, "scad_url": f"/files/{jid}.scad", "model_url": f"/files/{jid}.stl", "params": extract_params(new_scad), "dfm_notes": [msg], "validation": {"findings": info["findings"], "geometry_hash": info["geometry_hash"], "is_watertight": info["is_watertight"], "min_wall_mm": info["min_wall_mm"]}}
 
 class UltraDetailReq(BaseModel):
     scad_code: str
@@ -997,7 +994,10 @@ async def ultra_detail_model(req: UltraDetailReq, request: Request):
         "4) Behold parametriske Customizer-variabler oeverst og brug KUN gyldig OpenSCAD 2021-syntaks og engelske variabelnavne. Returner KUN OpenSCAD-koden."
     )
     detailed_scad = await call_groq_chat([{"role": "user", "content": instr + "\n\n" + req.scad_code}], temperature=0.25, timeout_sec=18.0)
-    return run_openscad(detailed_scad, req.mode, req.dfm_method)
+    try:
+        return run_openscad(detailed_scad, req.mode, req.dfm_method)
+    except HTTPException as e:
+        return run_openscad(clean_scad(await auto_heal_scad(detailed_scad, str(e.detail))), req.mode, req.dfm_method)
 
 @app.get("/api/health")
 def api_health():
@@ -1042,7 +1042,10 @@ async def enhanced_cad_autopilot(req: EnhancedCadReq, request: Request):
         "3) Min. 1.8 mm godstykkelse, affasede kanter og hull()-overgange. Returner KUN ren OpenSCAD-kode."
     )
     enh_scad = await call_groq_chat([{"role": "system", "content": sys_msg}, {"role": "user", "content": f"Prompt: {req.prompt}\nKode:\n{req.scad_code}"}], temperature=0.2, timeout_sec=18.0)
-    res = run_openscad(enh_scad, req.mode, req.dfm_method)
+    try:
+        res = run_openscad(enh_scad, req.mode, req.dfm_method)
+    except HTTPException as e:
+        res = run_openscad(clean_scad(await auto_heal_scad(enh_scad, str(e.detail))), req.mode, req.dfm_method)
     if req.mode == "3d" and res.get("validation", {}).get("findings"):
         res = run_openscad(_apply_deterministic_reinforcement(enh_scad), req.mode, req.dfm_method)
         res["dfm_notes"].insert(0, "Enhanced CAD AI: Model forfinet og automatisk Level-A repareret.")
