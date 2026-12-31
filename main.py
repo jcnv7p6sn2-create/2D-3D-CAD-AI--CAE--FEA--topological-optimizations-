@@ -39,7 +39,11 @@ AUDIT_LOG = Path("/opt/openscad-cad/audit_reviews.jsonl")
 def make_token() -> str:
     return "cad." + hmac.new(SECRET_KEY, b"cad-auth", hashlib.sha256).hexdigest()
 
+DISABLE_LOGIN = os.getenv("DISABLE_LOGIN", "false").strip().lower() in ("1", "true", "yes")
+
 def check_auth(req: Request):
+    if DISABLE_LOGIN:
+        return
     if not hmac.compare_digest(req.cookies.get("cad_session", ""), make_token()):
         raise HTTPException(status_code=401, detail="Ikke logget ind")
 
@@ -426,7 +430,7 @@ def get_file(filename: str, request: Request):
 
 @app.get("/", response_class=HTMLResponse)
 def index(request: Request):
-    ok = hmac.compare_digest(request.cookies.get("cad_session", ""), make_token())
+    ok = DISABLE_LOGIN or hmac.compare_digest(request.cookies.get("cad_session", ""), make_token())
     return HTMLResponse(Path("/opt/openscad-cad/index.html").read_text(encoding="utf-8").replace("__LOGGED_IN__", "true" if ok else "false"), headers={"Cache-Control": "no-store, no-cache, must-revalidate, max-age=0"})
 
 @app.get("/style.css")
