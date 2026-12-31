@@ -834,6 +834,34 @@ document.addEventListener('keydown', (e) => {
 });
 
 </script>
+<script>
+window.runLevelFAudit = async function() {
+  const b = document.getElementById("btnLevelF");
+  if (b) b.textContent = "Tjekker Gate...";
+  try {
+    const r = await fetch("/api/level-f-audit");
+    const d = await r.json();
+    if (!r.ok) throw new Error(d.detail || r.statusText);
+    const m = d.metrics;
+    const cm = d.confusion_matrix;
+    const adv = d.adversarial_tests.map(t => (t.passed ? "[OK] " : "[FEJL] ") + t.id + ": " + t.name);
+    const gt = d.release_gate_passed ? "GODKENDT (RELEASE-GATE BESTAAET)" : "BLOKERET (KRAEVER GENNEMGANG)";
+    const lines = [
+      "Level-F Release-Gate: " + gt,
+      "Recall: " + m.severe_defect_recall_pct + "% (>=95%) | Precision: " + m.precision_pct + "% (>=90%) | F1: " + m.f1_score_pct + "% | FP/model: " + m.false_positives_per_valid_model,
+      "Confusion Matrix: TP=" + cm.TP + ", TN=" + cm.TN + ", FP=" + cm.FP + ", FN=" + cm.FN,
+      ...adv
+    ];
+    const db = document.getElementById("dfmBox");
+    if (db) db.innerHTML = "<b>" + lines[0] + "</b><br>" + lines.slice(1).join("<br>");
+    alert(lines.join("\n"));
+  } catch (e) {
+    alert("Level-F fejl: " + e.message);
+  } finally {
+    if (b) b.textContent = "Level-F Release-Gate";
+  }
+};
+</script>
 </body>
 </html>
 
