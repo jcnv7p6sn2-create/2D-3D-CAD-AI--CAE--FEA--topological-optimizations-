@@ -1087,6 +1087,7 @@ window.clearMeasurePoints = function() {
   const cv = document.querySelector("canvas");
   if (cv) document.addEventListener("mousedown", (ev) => {
     if (ev.button !== 1 || !ev.target || ev.target.tagName !== "CANVAS") return;
+    ev.stopImmediatePropagation();
     ev.stopImmediatePropagation(); if (!ev.target || ev.target.tagName !== "CANVAS") return;
     const cam = window._threeCamera || window.camera;
     const scn = window.scene || window.scene;
