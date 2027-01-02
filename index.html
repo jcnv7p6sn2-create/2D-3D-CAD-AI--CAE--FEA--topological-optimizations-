@@ -112,18 +112,7 @@ aside { background: #f8fafc !important; }
     pointer-events: none;
   }
 }
-@media (max-width: 920px) and (orientation: portrait) {
-  body {
-    position: fixed !important;
-    top: 0 !important;
-    left: 100vw !important;
-    width: 100dvh !important;
-    height: 100vw !important;
-    transform: rotate(90deg) !important;
-    transform-origin: top left !important;
-    overflow: hidden !important;
-  }
-}
+
 </style><!doctype html>
 <html lang="da">
 <head>
@@ -764,15 +753,8 @@ window.clearMeasurePoints = function() {
       ev.preventDefault();
       ev.stopImmediatePropagation();
       const rect = targetCanvas.getBoundingClientRect();
-      const isRotated90 = window.innerWidth <= 920 && window.innerHeight > window.innerWidth;
-      let nx, ny;
-      if (isRotated90) {
-        nx = ((ev.clientY - rect.top) / rect.height) * 2 - 1;
-        ny = -((rect.right - ev.clientX) / rect.width) * 2 + 1;
-      } else {
-        nx = ((ev.clientX - rect.left) / rect.width) * 2 - 1;
-        ny = -((ev.clientY - rect.top) / rect.height) * 2 + 1;
-      }
+      const nx = ((ev.clientX - rect.left) / rect.width) * 2 - 1;
+      const ny = -((ev.clientY - rect.top) / rect.height) * 2 + 1;
       const mouse = new THREE.Vector2(nx, ny);
       const ray = new THREE.Raycaster();
       ray.setFromCamera(mouse, camera);
