@@ -1437,3 +1437,43 @@ def llms_txt():
 @app.get("/.well-known/ard.json")
 def ard_json():
     return {"specVersion":"0.91","name":"3D-DFM CAD AI Workbench","entries":[{"identifier":"urn:cad:workbench","type":"text/html","displayName":"3D-DFM CAD AI Workbench","url":"/","description":"Parametric CAD, FEA & G-code Slicer","representativeQueries":["parametric 3d cad generator","fea stress analysis","stl to gcode slicer"]}]}
+
+@app.get("/api/level-i-2d-svg/{job_id}")
+def level_i_2d_svg(job_id: str):
+    import numpy as np
+    stls = sorted(FILES_DIR.glob("*.stl"), key=lambda x: x.stat().st_mtime, reverse=True)
+    stl_p = stls[0] if job_id in ("latest", "#", "") and stls else FILES_DIR / f"{job_id}.stl"
+    if not stl_p.exists():
+        raise HTTPException(404, "Model ikke fundet")
+    tris = load_stl_tris(str(stl_p))
+    if len(tris) == 0:
+        raise HTTPException(400, "Tom STL-model")
+    mn = tris.reshape(-1, 3).min(axis=0)
+    mx = tris.reshape(-1, 3).max(axis=0)
+    dx, dy, dz = float(mx[0]-mn[0]), float(mx[1]-mn[1]), float(mx[2]-mn[2])
+    t_norm = tris - mn
+    def proj(ax1, ax2, ox, oy, sc):
+        lines = []
+        step = max(1, len(t_norm)//1800)
+        for tri in t_norm[::step]:
+            pts = [(ox + tri[k][ax1]*sc, oy - tri[k][ax2]*sc) for k in range(3)]
+            lines.append(f"M{pts[0][0]:.1f},{pts[0][1]:.1f} L{pts[1][0]:.1f},{pts[1][1]:.1f} L{pts[2][0]:.1f},{pts[2][1]:.1f} Z")
+        return " ".join(lines)
+    sc = min(180.0/max(dx,1e-3), 180.0/max(dy,1e-3), 140.0/max(dz,1e-3))
+    p_top = proj(0, 1, 60, 250, sc)
+    p_front = proj(0, 2, 340, 250, sc)
+    p_side = proj(1, 2, 600, 250, sc)
+    svg = f'''<svg xmlns="http://w3.org" width="860" height="360" viewBox="0 0 860 360">
+  <rect width="860" height="360" fill="#ffffff" stroke="#0f172a" stroke-width="3"/>
+  <text x="24" y="34" font-family="monospace" font-size="16" font-weight="bold" fill="#0f172a">2D TEKNISK ARBEJDSTEGNING (XY / XZ / YZ) ? {stl_p.stem}</text>
+  <text x="24" y="54" font-family="monospace" font-size="12" fill="#334155">Ydre maal: X = {dx:.2f} mm | Y = {dy:.2f} mm | Z = {dz:.2f} mm | Skala: {sc:.2f}x</text>
+  <path d="{p_top}" fill="#dbeafe" fill-opacity="0.35" stroke="#1d4ed8" stroke-width="0.6"/>
+  <text x="60" y="280" font-family="monospace" font-size="12" font-weight="bold" fill="#0f172a">TOP (XY): {dx:.1f} x {dy:.1f} mm</text>
+  <path d="{p_front}" fill="#dcfce7" fill-opacity="0.35" stroke="#15803d" stroke-width="0.6"/>
+  <text x="340" y="280" font-family="monospace" font-size="12" font-weight="bold" fill="#0f172a">FRONT (XZ): {dx:.1f} x {dz:.1f} mm</text>
+  <path d="{p_side}" fill="#fef3c7" fill-opacity="0.35" stroke="#b45309" stroke-width="0.6"/>
+  <text x="600" y="280" font-family="monospace" font-size="12" font-weight="bold" fill="#0f172a">SIDE (YZ): {dy:.1f} x {dz:.1f} mm</text>
+  <rect x="24" y="305" width="812" height="36" fill="#f8fafc" stroke="#94a3b8"/>
+  <text x="36" y="328" font-family="monospace" font-size="11" fill="#0f172a">TOLERANCE: ISO 2768-m (+/- 0.2 mm) | ENHED: MM | 3D-DFM CAD/CAE/CAM WORKBENCH</text>
+</svg>'''
+    return Response(content=svg, media_type="image/svg+xml")
