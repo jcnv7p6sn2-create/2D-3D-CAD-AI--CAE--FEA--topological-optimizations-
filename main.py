@@ -1369,7 +1369,7 @@ def api_level_h_demo(req: LevelHDemoReq, request: Request):
         (FILES_DIR / f"{jid}.scad").write_text(scad, encoding="utf-8")
         return {"job_id": jid, "ext": "stl", "scad_code": scad, "scad_url": f"/files/{jid}.scad", "model_url": f"/files/{jid}.stl", "params": extract_params(scad), "dfm_notes": [f"Level-H Demo (Spor B): LEGO-klods ({src_demo.name}) indlaest ({sz[0]} x {sz[1]} x {sz[2]} mm)"], "validation": {"findings": info.get("findings", []), "geometry_hash": info.get("geometry_hash", jid), "is_watertight": info.get("is_watertight", True), "min_wall_mm": info.get("min_wall_mm", 1.5)}}
     mermaid_scad = """// Level-H Demo Spor A: Den Lille Havfrue paa Sten
-$fn = 36;
+$fn = 18;
 rock_w = 54; // [30:2:90]
 rock_h = 18; // [10:1:40]
 figure_h = 52; // [30:2:90]

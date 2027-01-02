@@ -644,7 +644,7 @@ function getJid() {
   return m ? m[1] : null;
 }
 
-window.updateMeta = function updateMeta(d, isBrass, skipUndo) {
+window.updateMeta = window.updateMeta = function updateMeta(d, isBrass, skipUndo) {
   if (d) d._wasBrass = !!isBrass;
   if (!skipUndo) pushUndo(d);
   if (isBrass) { window._isBrassOptimized = true; const rb = document.getElementById('btnResetOrig'); if (rb) rb.style.display = 'inline-block'; }
