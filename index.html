@@ -228,7 +228,7 @@ textarea.mono, input, select { background: #ffffff !important; color: #0f172a !i
       <button id="btnLevelEZip" onclick="window.downloadLevelEZip()" style="background:#15803d !important;color:#fff !important;">Download .ZIP</button>
       <button id="btnLevelF" onclick="window.runLevelFAudit()" style="background:#7c3aed !important;color:#fff !important;">Level-F Release-Gate</button>
       <button id="btnLevelGComp" onclick="window.runLevelGCompare()" style="background:#0369a1 !important;color:#fff !important;">Level-G Sammenlign</button>
-      <button id="btnLevelGGcode" onclick="window.downloadLevelGGcode()" style="background:#4338ca !important;color:#fff !important;">Eksport?r .GCODE</button>
+      <button id="btnLevelGGcode" onclick="window.downloadLevelGGcode()" style="background:#4338ca !important;color:#fff !important;">Eksportér .GCODE</button>
       
     </div>
     <div id="viewer"></div>
@@ -862,6 +862,35 @@ window.runLevelFAudit = async function() {
   } finally {
     if (b) b.textContent = "Level-F Release-Gate";
   }
+};
+</script>
+<script>
+window.runLevelGCompare = async function() {
+  const m = document.getElementById("dlStl")?.getAttribute("href") || "";
+  const j = (m.match(/([a-f0-9]{10})/) || [])[1];
+  if (!j) return alert("Generér eller upload en 3D-model først.");
+  const b = document.getElementById("btnLevelGComp");
+  if (b) b.textContent = "Sammenligner...";
+  try {
+    const r = await fetch("/api/level-g-compare", {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({job_id:j, load_kg:5.0})});
+    const d = await r.json();
+    if (!r.ok) throw new Error(d.detail || r.statusText);
+    const rows = d.comparison.map(x => (x.safe ? "[OK] " : "[SVAG] ") + x.label + ": " + x.price_dkk + " DKK | " + x.time_min + " min | " + x.mass_g + " g | FoS=" + x.fos + "x");
+    const L = ["Level-G Materiale- & Prissammenligner (Anbefalet: " + d.recommended + "):", ...rows];
+    const db = document.getElementById("dfmBox");
+    if (db) db.innerHTML = "<b>" + L[0] + "</b><br>" + L.slice(1).join("<br>");
+    alert(L.join("\n"));
+  } catch (e) {
+    alert("Level-G fejl: " + e.message);
+  } finally {
+    if (b) b.textContent = "Level-G Sammenlign";
+  }
+};
+window.downloadLevelGGcode = function() {
+  const m = document.getElementById("dlStl")?.getAttribute("href") || "";
+  const j = (m.match(/([a-f0-9]{10})/) || [])[1];
+  if (!j) return alert("Generér eller upload en 3D-model først.");
+  window.location.href = "/api/level-g-gcode/" + j;
 };
 </script>
 </body>
