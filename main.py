@@ -1404,8 +1404,8 @@ def favicon():
     return Response(content=svg, media_type="image/svg+xml")
 @app.get("/llms.txt")
 def llms_txt():
-    return Response(content="# 3D-DFM CAD/CAE/CAM AI Workbench (Level A-H)\n> Parametrisk OpenSCAD, FEA-analyse, DMLS Messing gitteroptimering, DKK-kalkulator og G-code slicer.\n", media_type="text/plain")
+    return Response(content="# 3D-DFM CAD/CAE/CAM AI Workbench\n> Parametrisk OpenSCAD, FEA-analyse, DMLS gitteroptimering og G-code slicer.\n\n## Endpoints\n- [3D Workbench](/): Hovedapplikation\n- [System Health](/api/health): API status\n", media_type="text/plain")
 
 @app.get("/.well-known/ard.json")
 def ard_json():
-    return {"schema_version":"1.0","name":"3D-DFM CAD AI Workbench","url":"https://3dcadai.chickenkiller.com","capabilities":["parametric-cad","fea","dmls-lattice","gcode-slicer"]}
+    return {"specVersion":"0.91","name":"3D-DFM CAD AI Workbench","entries":[{"id":"cad-workbench","name":"3D-DFM CAD AI Workbench","url":"/","description":"Parametric CAD, FEA & G-code Slicer"}]}
