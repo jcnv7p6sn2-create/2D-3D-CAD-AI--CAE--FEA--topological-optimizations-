@@ -1346,3 +1346,6 @@ def api_level_g_gcode(job_id: str, request: Request, layer_h: float = 0.20, nozz
             yi += 3.5; flp = not flp
     g.extend(["G91", "G1 E-2 F1800", "G1 Z10 F3000", "G90", "G1 X0 Y200 F3600", "M104 S0", "M140 S0", "M84"])
     return Response(content="\n".join(g)+"\n", media_type="text/plain", headers={"Content-Disposition": f"attachment; filename=LevelG_Print_{job_id}.gcode"})
+@app.get("/robots.txt")
+def robots():
+    return Response(content="User-agent: *\nAllow: /\n", media_type="text/plain")

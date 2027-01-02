@@ -12,6 +12,7 @@
 <link rel="stylesheet" href="/style.css">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="3D-DFM CAD/CAE/CAM AI Workbench (Level A-G) med parametrisk OpenSCAD, FEA-analyse, DMLS Messing gitteroptimering, DKK-kalkulator og G-code slicer.">
 <title>3D-DFM CAD/CAE AI</title>
 <style>
   *{box-sizing:border-box}
@@ -102,13 +103,13 @@ textarea.mono, input, select { background: #ffffff !important; color: #0f172a !i
       </div>
     </div>
     <div class="row">
-      <select id="dfmMethod">
+      <select aria-label="Vaelg indstilling" id="dfmMethod">
         <option value="fdm">DFM: FDM 3D-print</option>
         <option value="laser">DFM: Laserskæring (2D)</option>
         <option value="cnc">DFM: CNC-fræsning</option>
       </select>
       <input type="file" id="revFilesTop" accept=".stl,image/*" multiple style="display:none" title="Upload .STL og/eller op til 3 fotos">
-      <select id="mode">
+      <select aria-label="Vaelg indstilling" id="mode">
         <option value="3d">Output: 3D (.STL)</option>
         <option value="2d">Output: 2D (.SVG)</option>
       </select>
@@ -354,7 +355,7 @@ function showResult(data) {
     box.style.display = 'flex'; box.innerHTML = '<strong style="font-size:.8rem;color:#38bdf8">Parametriske Mål (mm)</strong>';
     data.params.forEach(p => {
       const r = document.createElement('div'); r.className = 'srow';
-      r.innerHTML = `<span>${p.name}</span><input type="range" min="${p.min}" max="${p.max}" step="${p.step}" value="${p.value}"><span>${p.value}</span>`;
+      r.innerHTML = `<span>${p.name}</span><input aria-label="Parametrisk slider" type="range" min="${p.min}" max="${p.max}" step="${p.step}" value="${p.value}"><span>${p.value}</span>`;
       r.querySelector('input').onchange = e => {
         document.getElementById('scadCode').value = document.getElementById('scadCode').value.replace(new RegExp(`(^\\s*${p.name}\\s*=\\s*)-?\\d+(?:\\.\\d+)?`,'m'), `$1${e.target.value}`);
         window.runRender();
