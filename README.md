@@ -8,7 +8,7 @@ Platformen er bygget til at være **hurtig, sporbar og produktionssikker**: AI'e
 
 ## Hvad kan værkstedet? (De 9 ingeniørniveauer: Level A - Level I)
 
-Systemet er opbygget i seks sammenhængende lag, der følger et mekanisk emne fra første idé til færdig produktionspakke:
+Systemet er opbygget i ni sammenhængende lag, der følger et mekanisk emne fra første idé til færdig produktionspakke:
 
 ### Level A – Deterministisk Geometri- & DFM-validering (`cae.py`)
 Før et emne kan bruges til noget som helst, kontrollerer systemet selve 3D-geometrien matematisk:
@@ -48,6 +48,18 @@ Gør 3D-modellen klar til selve produktionsgulvet:
 Systemets øverste kvalitets- og sikkerhedskontrol (`GET /api/level-f-audit`):
 * **Release-Gate KPI'er:** Beregner automatisk **Severe-Defect Recall (krav ≥ 95 %)**, **Precision (krav ≥ 90 %)**, **F1-score** og **False Positives pr. valid model (krav ≤ 0,5)** via en fuld Confusion Matrix (`TP, TN, FP, FN`).
 * **Adversarial & Prompt-Injection Sikkerhedstests:** Tester automatisk at korrupte/afkortede STL-filer afvises sikkert (`ADV-01`), at ekstremt tynde vægge på `0,05 mm` blokeres (`ADV-02`), og at skjult prompt injection i OpenSCAD-kommentarer eller filnavne neutraliseres (`ADV-03`).
+
+### Level G – Side-om-Side Model- & DFM-Sammenligning
+* **Visuel & Teknisk Sammenligning:** Sammenlign to iterationer eller DFM-varianter direkte op mod hinanden med nøgletal for volumen, vægt, overhæng og sikkerhedsfaktor (`FoS`).
+
+### Level H – Automatisk Spor A/B Demo & Agentisk Browsing (`llms.txt` / `ard.json`)
+* **1-kliks Spor A/B Live-Demo:** Indlæser automatisk reference-geometri (`2x4.stl`) og demonstrerer fuldt workflow på tværs af parametrisk CAD og reverse engineering.
+* **Agentic Browsing & SEO (Lighthouse 100/100):** Eksponerer maskinlæsbar dokumentation via `/llms.txt` og `/.well-known/ard.json` (ARD v0.91).
+
+### Level I – Interaktiv 3D-Skydelære, 2D SVG-Arbejdstegning & Mobil CAD-UI
+* **3D Punkt-til-Punkt Skydelære (mm):** Integreret Three.js raycaster med orange latch-tilstand til præcis udmåling af direkte afstand samt `ΔX`, `ΔY` og `ΔZ` mellem to valgte punkter direkte på 3D-emnet.
+* **2D Ortogonal Arbejdstegning (`.SVG`):** Automatisk generering af målsatte `TOP (XY)`, `FRONT (XZ)` og `SIDE (YZ)` projektioner (`GET /api/level-i-2d-svg/{job_id}`) med ISO 2768-m toleranceblok til laserskærer, CNC og værkstedsmappe.
+* **Responsiv Mobil CAD-Brugerflade (iOS/Android):** 1:1 uforvrænget Retina-viewport i både portræt og landscape, 1-finger touch-panning, sammenklappelig top-minibjælke (`▼ Værktøjer`), pop-in `☰ Featuretræ` og groft 10 mm CAD-gulvgitter.
 
 ---
 
