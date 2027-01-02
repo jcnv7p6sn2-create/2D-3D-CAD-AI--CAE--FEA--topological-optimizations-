@@ -1009,6 +1009,8 @@ document.addEventListener("click", function(ev) {
   if (txt.startsWith("Spor A:")) { ev.preventDefault(); ev.stopImmediatePropagation(); window.runLevelHDemo("A"); }
   if (txt.startsWith("Spor B:")) { ev.preventDefault(); ev.stopImmediatePropagation(); window.runLevelHDemo("B"); }
 }, true);
+
+window.addEventListener("load",()=>setTimeout(()=>{if(!window._curJobId)fetch("/api/level-h-demo",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({track:"B"})}).then(r=>r.ok?r.json():null).then(d=>{if(d&&window.updateMeta)window.updateMeta(d,false)}).catch(()=>{})},1000));
 </script>
 </body>
 </html>

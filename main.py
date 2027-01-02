@@ -1402,3 +1402,10 @@ union() {
 def favicon():
     svg = "<svg xmlns='http://w3.org viewBox='0 0 32 32'><rect width='32' height='32' rx='6' fill='#1d4ed8'/><path d='M16 6l9 5v10l-9 5-9-5V11z' fill='none' stroke='#fff' stroke-width='2.2'/></svg>"
     return Response(content=svg, media_type="image/svg+xml")
+@app.get("/llms.txt")
+def llms_txt():
+    return Response(content="# 3D-DFM CAD/CAE/CAM AI Workbench (Level A-H)\n> Parametrisk OpenSCAD, FEA-analyse, DMLS Messing gitteroptimering, DKK-kalkulator og G-code slicer.\n", media_type="text/plain")
+
+@app.get("/.well-known/ard.json")
+def ard_json():
+    return {"schema_version":"1.0","name":"3D-DFM CAD AI Workbench","url":"https://3dcadai.chickenkiller.com","capabilities":["parametric-cad","fea","dmls-lattice","gcode-slicer"]}
