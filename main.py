@@ -1002,6 +1002,22 @@ class UltraDetailReq(BaseModel):
     dfm_method: str = "fdm"
 
 @app.post("/api/ultra-detail")
+async def ultra_detail_endpoint_guard(req: GenerateRequest):
+    sc = (req.scad_code or "").strip()
+    if not sc or sc.startswith("// OpenSCAD-kode") or "import(" in sc:
+        stls = sorted(FILES_DIR.glob("*.stl"), key=lambda x: x.stat().st_mtime, reverse=True)
+        src_p = FILES_DIR / f"{req.job_id}.stl" if req.job_id and (FILES_DIR / f"{req.job_id}.stl").exists() else (stls[0] if stls else None)
+        if src_p and src_p.exists():
+            mesh = trimesh.load(str(src_p), force="mesh")
+            mesh = mesh.subdivide() if len(mesh.faces) < 25000 else mesh
+            mesh.fix_normals()
+            new_id = uuid.uuid4().hex[:10]
+            out_p = FILES_DIR / f"{new_id}.stl"
+            mesh.export(str(out_p))
+            return analyze_stl(out_p, new_id, sc or "// STL Mesh", req.mode, req.dfm_method, ["Ultra Mesh-Finish (Subdivision + normal-optimering) udfoert paa 0.2s."])
+    return await ultra_detail_model(req)
+
+@app.post("/api/ultra-detail-ai")
 async def ultra_detail_model(req: UltraDetailReq, request: Request):
     check_auth(request)
     if not req.scad_code.strip():

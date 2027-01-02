@@ -336,7 +336,7 @@ window.clearCanvas = () => { ctx.fillStyle = '#fff'; ctx.fillRect(0,0,1024,1659)
 
 const container = document.getElementById('viewer'), scene = new THREE.Scene();
 scene.background = new THREE.Color(0xdbeafe);
-const camera = window._threeCamera = new THREE.PerspectiveCamera(45, container.clientWidth / container.clientHeight, 0.1, 3000);
+window.camera = window._threeCamera = new THREE.PerspectiveCamera(45, container.clientWidth / container.clientHeight, 0.1, 3000);
 camera.position.set(90, 90, 90);
 const renderer = new THREE.WebGLRenderer({ antialias:true, preserveDrawingBuffer: true });
 renderer.setSize(container.clientWidth, container.clientHeight);
@@ -1018,7 +1018,7 @@ window.addEventListener("load",()=>setTimeout(()=>{if(!window._curJobId)fetch("/
 window._measurePts = [null, null];
 window._lastHitPt = null;
 window.export2DSvg = function() {
-  const jid = window._curJobId || (document.getElementById("dlModel")?.href || "").split("/").pop().replace(".stl","");
+  let jid = window._curJobId || (document.getElementById("dlModel")?.getAttribute("href") || "").split("/").pop().replace(".stl",""); if (!jid || jid === "#") jid = "latest";
   if (!jid) { const db = document.getElementById("dfmBox"); if (db) db.innerHTML = "<b>Note:</b> Gener\u00e9r eller upload en 3D-model f\u00f8rst."; return; }
   window.open("/api/level-i-2d-svg/" + jid, "_blank");
 };
@@ -1029,13 +1029,13 @@ window.toggleMeasure3D = function() {
 window.setMeasurePoint = function(idx) {
   const menu = document.getElementById("ctxMeasureMenu");
   if (menu) menu.style.display = "none";
-  if (!window._lastHitPt || !window._threeScene || !window._threeTHREE) return;
+  if (!window._lastHitPt || !window.scene || !window._threeTHREE) return;
   const THREE = window._threeTHREE;
   window._measurePts[idx] = window._lastHitPt.clone();
-  if (window._measureGrp) { window._threeScene.remove(window._measureGrp); }
+  if (window._measureGrp) { window.scene.remove(window._measureGrp); }
   window._measureGrp = new THREE.Group();
   window._measureGrp.name = "measureObj";
-  window._threeScene.add(window._measureGrp);
+  window.scene.add(window._measureGrp);
   window._measurePts.forEach((pt, i) => {
     if (!pt) return;
     const dot = new THREE.Mesh(new THREE.SphereGeometry(0.55, 16, 16), new THREE.MeshBasicMaterial({ color: i === 0 ? 0x2563eb : 0x16a34a, depthTest: false }));
@@ -1058,7 +1058,7 @@ window.clearMeasurePoints = function() {
   window._measurePts = [null, null];
   const menu = document.getElementById("ctxMeasureMenu");
   if (menu) menu.style.display = "none";
-  if (window._measureGrp && window._threeScene) { window._threeScene.remove(window._measureGrp); window._measureGrp = null; }
+  if (window._measureGrp && window.scene) { window.scene.remove(window._measureGrp); window._measureGrp = null; }
   const db = document.getElementById("dfmBox");
   if (db) db.innerHTML = "<b>[3D-Skydel\u00e6re]</b> M\u00e5lepunkter nulstillet.";
 };
@@ -1085,9 +1085,9 @@ window.clearMeasurePoints = function() {
   document.body.appendChild(menu);
   document.addEventListener("click", (e) => { if (!menu.contains(e.target)) menu.style.display = "none"; });
   const cv = document.querySelector("canvas");
-  if (cv) cv.addEventListener("contextmenu", (ev) => {
+  if (cv) document.addEventListener("contextmenu", (ev) => { if (!ev.target || ev.target.tagName !== "CANVAS") return;
     const cam = window._threeCamera || window.camera;
-    const scn = window._threeScene || window.scene;
+    const scn = window.scene || window.scene;
     const THREE = window._threeTHREE;
     if (!cam || !scn || !THREE) return;
     ev.preventDefault();
@@ -1103,7 +1103,7 @@ window.clearMeasurePoints = function() {
     menu.style.left = ev.clientX + "px";
     menu.style.top = ev.clientY + "px";
     menu.style.display = "block";
-  });
+  }, true);
 })();
 </script>
 </body>
