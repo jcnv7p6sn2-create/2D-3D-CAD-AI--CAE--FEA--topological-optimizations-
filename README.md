@@ -1,8 +1,8 @@
 # 3D-DFM CAD/CAE/CAM AI Workbench (Level A–F)
 
-> **Live Demo:** [https://3dcadai.chickenkiller.com](https://3dcadai.chickenkiller.com) *(Level A?H CAD/CAE/CAM AI Workbench med HTTPS/SSL)*
+> **Live Demo:** [https://3dcadai.chickenkiller.com](https://3dcadai.chickenkiller.com) *(Level A?I CAD/CAE/CAM AI Workbench med HTTPS/SSL)*
 
-> **Live V?rksted (HTTPS/SSL):** [https://3dcadai.chickenkiller.com](https://3dcadai.chickenkiller.com) *(Level A?H CAD/CAE/CAM AI Workbench)*
+> **Live V?rksted (HTTPS/SSL):** [https://3dcadai.chickenkiller.com](https://3dcadai.chickenkiller.com) *(Level A?I CAD/CAE/CAM AI Workbench)*
 
 Velkommen til **3D-DFM CAD/CAE/CAM AI Workbench** – et komplet, browserbaseret ingeniør- og produktionsværksted, der kombinerer generativ AI, parametrisk 3D/2D CAD (OpenSCAD), deterministisk geometri- og DFM-validering, FEA-spændingsanalyse, DMLS-gitteroptimering og CAM-klargøring til værkstedet.
 
@@ -94,6 +94,7 @@ Brugerfladen er delt op i to hovedspor øverst til venstre:
 | `POST` | `/api/level-e-quote` | Beregner maskintid, vægt og pris i DKK for FDM, CNC og DMLS |
 | `GET` | `/api/level-e-package/{job_id}` | Downloader komplet `.zip` værkstedspakke |
 | `GET` | `/api/level-f-audit` | Kører Level-F Release-Gate KPI'er og Adversarial Security Suite |
+| `GET` | `/api/level-i-2d-svg/{job_id}` | Genererer ortogonal 2D teknisk `.SVG`-arbejdstegning (`XY / XZ / YZ`) |
 | `GET` | `/api/benchmark-speed` | Måler svartider for OpenSCAD CLI, NumPy og AI-forbindelsespool |
 
 ---
@@ -107,8 +108,3 @@ Brugerfladen er delt op i to hovedspor øverst til venstre:
   ```bash
   sudo journalctl -u openscad-cad -n 25 --no-pager
   ```
-
-### Level I: Interaktiv 3D-Skydel?re, 2D SVG-Arbejdstegning & Mobil CAD-UI
-* **3D Punkt-til-Punkt Skydel?re (mm):** Integreret Three.js raycaster med orange latch-tilstand til pr?cis udm?ling af direkte afstand samt `?X`, `?Y` og `?Z` mellem to valgte punkter direkte p? 3D-emnet.
-* **2D Ortogonal Arbejdstegning (`.SVG`):** Automatisk generering af m?lsatte `TOP (XY)`, `FRONT (XZ)` og `SIDE (YZ)` projektioner med ISO 2768-m toleranceblok til lasersk?rer, CNC og v?rkstedsmappe.
-* **Responsiv Mobil CAD-Brugerflade (iOS/Android):** 1:1 uforvr?nget Retina-viewport i b?de portr?t og landscape, 1-finger touch-panning, sammenklappelig top-minibj?lke (`? V?rkt?jer`), pop-in `? Featuretr?` og groft 10 mm CAD-gulvgitter.
