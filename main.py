@@ -1408,4 +1408,4 @@ def llms_txt():
 
 @app.get("/.well-known/ard.json")
 def ard_json():
-    return {"specVersion":"0.91","name":"3D-DFM CAD AI Workbench","entries":[{"id":"cad-workbench","name":"3D-DFM CAD AI Workbench","url":"/","description":"Parametric CAD, FEA & G-code Slicer"}]}
+    return {"specVersion":"0.91","name":"3D-DFM CAD AI Workbench","entries":[{"identifier":"urn:cad:workbench","type":"text/html","displayName":"3D-DFM CAD AI Workbench","url":"/","description":"Parametric CAD, FEA & G-code Slicer","representativeQueries":["parametric 3d cad generator","fea stress analysis","stl to gcode slicer"]}]}
