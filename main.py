@@ -251,7 +251,8 @@ async def auto_heal_scad(scad: str, err: str) -> str:
         out = ""
     if out and ("module " in out or "cube(" in out):
         return out
-    return "$fn=48;\nwidth = 80; // [20:1:250]\nheight = 100; // [20:1:250]\ndepth = 40; // [15:1:200]\nwall = 5; // [2:0.5:20]\nrib_thick = 6; // [2:0.5:20]\nunion(){\n  cube([width,wall,height]);\n  cube([width,depth,wall]);\n  hull(){\n    translate([10,wall,0]) cube([rib_thick,1,height*0.65]);\n    translate([10,depth*0.75,0]) cube([rib_thick,1,wall]);\n  }\n  hull(){\n    translate([width-10-rib_thick,wall,0]) cube([rib_thick,1,height*0.65]);\n    translate([width-10-rib_thick,depth*0.75,0]) cube([rib_thick,1,wall]);\n  }\n}"
+    raise HTTPException(status_code=400, detail=f"OpenSCAD kunne ikke bygge modellen: {err}")
+
 
 def run_openscad(scad_code: str, mode: str, dfm_method: str) -> dict:
     job_id = uuid.uuid4().hex[:10]
@@ -1393,5 +1394,5 @@ union() {
 }
 """
     res = run_openscad(mermaid_scad, "3d", "fdm")
-    res["dfm_notes"].insert(0, "Level-H Demo (Spor A): Den Lille Havfrue genereret med 0 sv?vende dele!")
+    res["dfm_notes"].insert(0, "Level-H Demo (Spor A): Den Lille Havfrue genereret med 0 svævende dele!")
     return res
