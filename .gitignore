@@ -3,3 +3,6 @@ renders/
 __pycache__/
 .venv/
 mermaid.webp
+report.json
+report.report.html
+report.report.json
