@@ -1085,8 +1085,9 @@ window.clearMeasurePoints = function() {
   document.body.appendChild(menu);
   document.addEventListener("click", (e) => { if (!menu.contains(e.target)) menu.style.display = "none"; });
   const cv = document.querySelector("canvas");
-  if (cv) document.addEventListener("pointerdown", (ev) => {
-    if (ev.button !== 1) return; if (!ev.target || ev.target.tagName !== "CANVAS") return;
+  if (cv) document.addEventListener("mousedown", (ev) => {
+    if (ev.button !== 1 || !ev.target || ev.target.tagName !== "CANVAS") return;
+    ev.stopImmediatePropagation(); if (!ev.target || ev.target.tagName !== "CANVAS") return;
     const cam = window._threeCamera || window.camera;
     const scn = window.scene || window.scene;
     const THREE = window._threeTHREE;
