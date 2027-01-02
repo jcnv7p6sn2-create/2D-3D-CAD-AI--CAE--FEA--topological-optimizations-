@@ -1,8 +1,4 @@
-# 3D-DFM CAD/CAE/CAM AI Workbench (Level A?I)
-
-> **Live Demo:** [https://3dcadai.chickenkiller.com](https://3dcadai.chickenkiller.com) *(Level A?I CAD/CAE/CAM AI Workbench med HTTPS/SSL)*
-
-> **Live V?rksted (HTTPS/SSL):** [https://3dcadai.chickenkiller.com](https://3dcadai.chickenkiller.com) *(Level A?I CAD/CAE/CAM AI Workbench)*
+# 3D-DFM CAD/CAE/CAM AI Workbench (Level A-I)
 
 Velkommen til **3D-DFM CAD/CAE/CAM AI Workbench** – et komplet, browserbaseret ingeniør- og produktionsværksted, der kombinerer generativ AI, parametrisk 3D/2D CAD (OpenSCAD), deterministisk geometri- og DFM-validering, FEA-spændingsanalyse, DMLS-gitteroptimering og CAM-klargøring til værkstedet.
 
@@ -10,7 +6,7 @@ Platformen er bygget til at være **hurtig, sporbar og produktionssikker**: AI'e
 
 ---
 
-## Hvad kan værkstedet? (De 6 ingeniørniveauer: Level A → Level F)
+## Hvad kan værkstedet? (De 9 ingeniørniveauer: Level A - Level I)
 
 Systemet er opbygget i seks sammenhængende lag, der følger et mekanisk emne fra første idé til færdig produktionspakke:
 
