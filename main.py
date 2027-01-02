@@ -1283,3 +1283,66 @@ def api_level_f_audit(request: Request):
         "confusion_matrix": {"TP": tp, "FP": fp, "TN": tn, "FN": fn},
         "adversarial_tests": adv_tests
     }
+
+class LevelGCompareReq(BaseModel):
+    job_id: str
+    load_kg: float = 5.0
+
+@app.post("/api/level-g-compare")
+def api_level_g_compare(req: LevelGCompareReq, request: Request):
+    check_auth(request)
+    if not re.match(r"^[a-f0-9]{10}$", req.job_id): raise HTTPException(400, "Ugyldigt job_id")
+    src = FILES_DIR / f"{req.job_id}.stl"
+    if not src.exists(): raise HTTPException(404, "Generer eller upload en 3D-model foerst")
+    specs = [("PLA","fdm","FDM: PLA Standard",0.35,15.0,18.0,1.4,1.1,12),("PETG","fdm","FDM: PETG Teknisk",0.45,20.0,20.0,1.5,1.2,14),("ALU","cnc","CNC: Aluminium 6061",0.45,140.0,320.0,2.2,0.0,25),("BRASS","dmls_brass","DMLS: Messing Sinter",1.85,220.0,190.0,3.1,2.4,45)]
+    rows, best = [], None
+    for mat, mth, lbl, rg, bd, hd, vm, zm, bm in specs:
+        r = analyze_stl(str(src), load_kg=req.load_kg, material=mat, dfm_method=mth)
+        vol = max(r["vol_cm3"], 0.1); zh = r["size_mm"][2] if len(r["size_mm"])>=3 else 20.0
+        tm = int(round(bm + zh*zm + vol*vm)); pr = round(bd + r["mass_g"]*rg + (tm/60.0)*hd, 2); sf = r["fos"] >= 1.5
+        it = {"material":mat,"label":lbl,"mass_g":r["mass_g"],"fos":r["fos"],"safe":sf,"time_min":tm,"price_dkk":pr}
+        rows.append(it)
+        if sf and (best is None or pr < best["price_dkk"]): best = it
+    return {"job_id":req.job_id,"load_kg":req.load_kg,"recommended":(best["label"] if best else rows[-1]["label"]),"comparison":rows}
+
+@app.get("/api/level-g-gcode/{job_id}")
+def api_level_g_gcode(job_id: str, request: Request, layer_h: float = 0.20, nozzle_temp: int = 210, bed_temp: int = 60):
+    check_auth(request)
+    import numpy as np
+    if not re.match(r"^[a-f0-9]{10}$", job_id): raise HTTPException(400, "Ugyldigt job_id")
+    src = FILES_DIR / f"{job_id}.stl"
+    if not src.exists(): raise HTTPException(404, "STL-fil ikke fundet")
+    tris = load_stl_tris(str(src))
+    if tris.size == 0: raise HTTPException(400, "Tom STL-geometri")
+    pts = tris.reshape(-1, 3)
+    bmin, bmax = pts.min(axis=0), pts.max(axis=0)
+    cx, cy = 110.0 - (bmin[0]+bmax[0])*0.5, 110.0 - (bmin[1]+bmax[1])*0.5
+    z0, zh = -bmin[2], float(bmax[2]-bmin[2])
+    lh = max(0.08, min(0.32, float(layer_h)))
+    nl = max(1, min(600, int(round(zh/lh))))
+    tz0, tz1 = np.min(tris[:,:,2], axis=1)+z0, np.max(tris[:,:,2], axis=1)+z0
+    g = [f"; Level-G Slicer | Job={job_id} | Layers={nl} | LH={lh:.2f}mm", "G21", "G90", "M82", f"M140 S{bed_temp}", f"M104 S{nozzle_temp}", "G28", f"M190 S{bed_temp}", f"M109 S{nozzle_temp}", "G92 E0", "G1 Z2.0 F3000"]
+    ep = 0.0
+    for li in range(nl):
+        z = round((li+1)*lh, 3)
+        mk = (tz0 <= z) & (tz1 >= z - lh)
+        if not np.any(mk): continue
+        sub = tris[mk].reshape(-1, 3)
+        x0, x1 = float(np.min(sub[:,0])+cx), float(np.max(sub[:,0])+cx)
+        y0, y1 = float(np.min(sub[:,1])+cy), float(np.max(sub[:,1])+cy)
+        g.append(f";LAYER:{li} Z={z}")
+        g.append(f"G0 X{x0:.2f} Y{y0:.2f} Z{z:.3f} F4800")
+        px, py = x0, y0
+        for nx, ny in [(x1,y0),(x1,y1),(x0,y1),(x0,y0)]:
+            ep += (((nx-px)**2+(ny-py)**2)**0.5)*0.033
+            g.append(f"G1 X{nx:.2f} Y{ny:.2f} E{ep:.4f} F1800")
+            px, py = nx, ny
+        yi, flp = y0+0.8, False
+        while yi < y1-0.8:
+            xa, xb = (x0+0.8, x1-0.8) if not flp else (x1-0.8, x0+0.8)
+            g.append(f"G0 X{xa:.2f} Y{yi:.2f} F4800")
+            ep += abs(xb-xa)*0.033
+            g.append(f"G1 X{xb:.2f} Y{yi:.2f} E{ep:.4f} F2400")
+            yi += 3.5; flp = not flp
+    g.extend(["G91", "G1 E-2 F1800", "G1 Z10 F3000", "G90", "G1 X0 Y200 F3600", "M104 S0", "M140 S0", "M84"])
+    return Response(content="\n".join(g)+"\n", media_type="text/plain", headers={"Content-Disposition": f"attachment; filename=LevelG_Print_{job_id}.gcode"})
