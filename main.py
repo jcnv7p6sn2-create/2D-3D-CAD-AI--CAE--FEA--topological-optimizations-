@@ -97,7 +97,7 @@ def clean_scad(s: str) -> str:
                 continue
         if ";" in line and "//" in line and "[" in line and "]" in line:
             code_part, comm = line.split("//", 1)
-            if "[" in comm and "]" in comm:
+            if "[" in comm and "]" in comm and ":" in comm:
                 rng = comm[comm.find("["):comm.find("]")+1]
                 out.append(f"{code_part.rstrip()} // {rng}")
                 continue
