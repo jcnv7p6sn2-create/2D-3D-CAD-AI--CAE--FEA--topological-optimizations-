@@ -1030,12 +1030,14 @@ window.toggleMeasure3D = function() {
   const db = document.getElementById("dfmBox");
   const menu = document.getElementById("ctxMeasureMenu");
   if (window._measureLatched) {
-    if (b) { b.style.setProperty("background", "#ea580c", "important"); b.style.setProperty("box-shadow", "0 0 0 2px #fed7aa", "important"); b.textContent = "M\u00e5l 3D: T\u00c6NDT (Musehjul ned)"; }
-    if (db) db.innerHTML = "<b>[3D-Skydel\u00e6re T\u00c6NDT]</b> Tryk <b>musehjulet ned</b> direkte p\u00e5 3D-modellen og v\u00e6lg <b>Punkt 1</b> og <b>Punkt 2</b>.";
+    if (typeof controls !== "undefined") controls.enabled = false;
+    if (b) { b.style.setProperty("background", "#ea580c", "important"); b.style.setProperty("box-shadow", "0 0 0 2px #fed7aa", "important"); b.textContent = "M\u00e5l 3D: T\u00c6NDT (Klik/Hjul)"; }
+    if (db) db.innerHTML = "<b>[3D-Skydel\u00e6re T\u00c6NDT]</b> Klik (venstre eller musehjul ned) direkte p\u00e5 3D-modellen for at v\u00e6lge <b>Punkt 1</b> og <b>Punkt 2</b>.";
   } else {
+    if (typeof controls !== "undefined") controls.enabled = true;
     if (b) { b.style.setProperty("background", "#0284c7", "important"); b.style.removeProperty("box-shadow"); b.textContent = "M\u00e5l 3D (Musehjul ned)"; }
     if (menu) menu.style.display = "none";
-    if (db) db.innerHTML = "<b>[3D-Skydel\u00e6re SLUKKET]</b> Klik p\u00e5 <b>M\u00e5l 3D (Musehjul ned)</b> for at aktivere.";
+    if (db) db.innerHTML = "<b>[3D-Skydel\u00e6re SLUKKET]</b> Klik p\u00e5 <b>M\u00e5l 3D</b> for at aktivere.";
   }
 };
 window.setMeasurePoint = function(idx) {
@@ -1096,10 +1098,10 @@ window.clearMeasurePoints = function() {
   document.body.appendChild(menu);
   document.addEventListener("pointerdown", (e) => { if (e.button === 0 && !menu.contains(e.target)) menu.style.display = "none"; });
   ["mousedown","auxclick"].forEach(evt => document.addEventListener(evt, (ev) => {
-    if (window._measureLatched && ev.button === 1 && ev.target && ev.target.tagName === "CANVAS") { ev.preventDefault(); ev.stopImmediatePropagation(); }
+    if (window._measureLatched && (ev.button === 0 || ev.button === 1) && ev.target && ev.target.tagName === "CANVAS") { ev.preventDefault(); ev.stopImmediatePropagation(); }
   }, true));
   document.addEventListener("pointerdown", (ev) => {
-    if (!window._measureLatched || ev.button !== 1 || !ev.target || ev.target.tagName !== "CANVAS") return;
+    if (!window._measureLatched || (ev.button !== 0 && ev.button !== 1) || !ev.target || ev.target.tagName !== "CANVAS") return;
     ev.preventDefault();
     ev.stopImmediatePropagation();
     const rect = ev.target.getBoundingClientRect();
