@@ -1026,10 +1026,25 @@ window.toggleMeasure3D = function() {
   if (db) db.innerHTML = window._measureMode ? "<b>[3D-Skydel?re]</b> Klik p? <b>Punkt 1</b> p? 3D-modellen..." : "3D-Skydel?re sl?et fra.";
   if (window._measureGrp && window._threeScene) { window._threeScene.remove(window._measureGrp); window._measureGrp = null; }
 };
-window.addEventListener("load", () => {
+window.export2DSvg = function() {
+  const jid = window._curJobId || (document.getElementById("dlModel")?.href || "").split("/").pop().replace(".stl","");
+  if (!jid) { const db = document.getElementById("dfmBox"); if (db) db.innerHTML = "<b>Note:</b> Gener?r eller upload en 3D-model f?rst."; return; }
+  window.open("/api/level-i-2d-svg/" + jid, "_blank");
+};
+(function mountLevelI(){
+  const hud = document.querySelector(".hud");
+  if (!hud || document.getElementById("btnMeasure3D")) return;
+  const b1 = document.createElement("button");
+  b1.type = "button"; b1.id = "btnMeasure3D"; b1.textContent = "M?l 3D (mm)";
+  b1.style.cssText = "background:#0284c7 !important;color:#fff !important;font-weight:700;";
+  b1.onclick = window.toggleMeasure3D;
+  const b2 = document.createElement("button");
+  b2.type = "button"; b2.id = "btnExport2DSvg"; b2.textContent = "2D Tegning (.SVG)";
+  b2.style.cssText = "background:#0f766e !important;color:#fff !important;font-weight:700;";
+  b2.onclick = window.export2DSvg;
+  hud.appendChild(b1); hud.appendChild(b2);
   const cv = document.querySelector("canvas");
-  if (!cv) return;
-  cv.addEventListener("pointerdown", (ev) => {
+  if (cv) cv.addEventListener("pointerdown", (ev) => {
     if (!window._measureMode || !window._threeCamera || !window._threeScene || !window._threeTHREE) return;
     const THREE = window._threeTHREE;
     const rect = cv.getBoundingClientRect();
@@ -1057,13 +1072,12 @@ window.addEventListener("load", () => {
       const p1 = window._measurePts[0], p2 = window._measurePts[1];
       const dist = p1.distanceTo(p2);
       const dx = Math.abs(p2.x - p1.x), dy = Math.abs(p2.y - p1.y), dz = Math.abs(p2.z - p1.z);
-      const lineGeo = new THREE.BufferGeometry().setFromPoints([p1, p2]);
-      const line = new THREE.Line(lineGeo, new THREE.LineBasicMaterial({ color: 0xdc2626, depthTest: false }));
+      const line = new THREE.Line(new THREE.BufferGeometry().setFromPoints([p1, p2]), new THREE.LineBasicMaterial({ color: 0xdc2626, depthTest: false }));
       window._measureGrp.add(line);
       if (db) db.innerHTML = `<b>[3D-Skydel?re Resultat]</b> Afstand: <span style="color:#dc2626;font-size:14px;"><b>${dist.toFixed(2)} mm</b></span> (?X: ${dx.toFixed(2)} | ?Y: ${dy.toFixed(2)} | ?Z: ${dz.toFixed(2)} mm)`;
     }
   });
-});
+})();
 </script>
 </body>
 </html>
