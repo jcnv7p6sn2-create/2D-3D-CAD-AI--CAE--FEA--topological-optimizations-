@@ -1463,7 +1463,7 @@ def level_i_2d_svg(job_id: str):
     p_top = proj(0, 1, 60, 250, sc)
     p_front = proj(0, 2, 340, 250, sc)
     p_side = proj(1, 2, 600, 250, sc)
-    svg = f'''<svg xmlns="http://w3.org" width="860" height="360" viewBox="0 0 860 360">
+    svg = f'''<svg xmlns="http://www.w3.org/2000/svg" width="860" height="360" viewBox="0 0 860 360">
   <rect width="860" height="360" fill="#ffffff" stroke="#0f172a" stroke-width="3"/>
   <text x="24" y="34" font-family="monospace" font-size="16" font-weight="bold" fill="#0f172a">2D TEKNISK ARBEJDSTEGNING (XY / XZ / YZ) ? {stl_p.stem}</text>
   <text x="24" y="54" font-family="monospace" font-size="12" fill="#334155">Ydre maal: X = {dx:.2f} mm | Y = {dy:.2f} mm | Z = {dz:.2f} mm | Skala: {sc:.2f}x</text>
