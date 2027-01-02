@@ -1015,7 +1015,7 @@ async def ultra_detail_endpoint_guard(req: GenerateRequest):
             out_p = FILES_DIR / f"{new_id}.stl"
             mesh.export(str(out_p))
             return analyze_stl(out_p, new_id, sc or "// STL Mesh", req.mode, req.dfm_method, ["Ultra Mesh-Finish (Subdivision + normal-optimering) udfoert paa 0.2s."])
-    return await ultra_detail_model(req)
+    import inspect; res = ultra_detail_model(req); return await res if inspect.isawaitable(res) else res
 
 @app.post("/api/ultra-detail-ai")
 async def ultra_detail_model(req: UltraDetailReq, request: Request):
