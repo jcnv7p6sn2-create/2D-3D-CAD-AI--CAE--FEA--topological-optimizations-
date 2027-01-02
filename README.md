@@ -107,3 +107,8 @@ Brugerfladen er delt op i to hovedspor øverst til venstre:
   ```bash
   sudo journalctl -u openscad-cad -n 25 --no-pager
   ```
+
+### Level I: Interaktiv 3D-Skydel?re, 2D SVG-Arbejdstegning & Mobil CAD-UI
+* **3D Punkt-til-Punkt Skydel?re (mm):** Integreret Three.js raycaster med orange latch-tilstand til pr?cis udm?ling af direkte afstand samt `?X`, `?Y` og `?Z` mellem to valgte punkter direkte p? 3D-emnet.
+* **2D Ortogonal Arbejdstegning (`.SVG`):** Automatisk generering af m?lsatte `TOP (XY)`, `FRONT (XZ)` og `SIDE (YZ)` projektioner med ISO 2768-m toleranceblok til lasersk?rer, CNC og v?rkstedsmappe.
+* **Responsiv Mobil CAD-Brugerflade (iOS/Android):** 1:1 uforvr?nget Retina-viewport i b?de portr?t og landscape, 1-finger touch-panning, sammenklappelig top-minibj?lke (`? V?rkt?jer`), pop-in `? Featuretr?` og groft 10 mm CAD-gulvgitter.

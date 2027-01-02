@@ -320,7 +320,7 @@ textarea.mono, input, select { background: #ffffff !important; color: #0f172a !i
       <div class="tab" onclick="setTab('ascii',this)">Pixel/ASCII</div>
     </div>
     <div id="tab-constraint" class="panel active">
-      <textarea id="promptConstraint" rows="3" placeholder="Constraint & Mating: Beskriv to ting der skal passe sammen, f.eks. Beslag mellem Ø22 mm rør og VESA 75x75 mm med M4 huller..."></textarea>
+      <textarea id="promptConstraint" rows="3" placeholder="Skriv fx. sofabord"></textarea>
     </div>
     <div id="tab-caliper" class="panel">
       <div class="row">
@@ -519,7 +519,7 @@ window.connectSpaceMouse = async () => {
   }
 };
 
-scene.add(new THREE.GridHelper(200, 20, 0x334155, 0x1e293b), new THREE.AmbientLight(0xffffff, 0.75));
+scene.add(new THREE.GridHelper(240, 24, 0x334155, 0x94a3b8), new THREE.AmbientLight(0xffffff, 0.75));
 const dir = new THREE.DirectionalLight(0xffffff, 1.2); dir.position.set(120,180,100); scene.add(dir);
 let mesh = null, lastJobId = null, lastCae = null; const stlLoader = new STLLoader();
 
@@ -708,10 +708,10 @@ window.toggleMeasure3D = function() {
   const menu = document.getElementById("ctxMeasureMenu");
   if (typeof controls !== "undefined") controls.enabled = !window._measureLatched;
   if (window._measureLatched) { const hudEl = document.querySelector(".hud"); const hb = document.getElementById("btnMobileHudToggle"); if (hudEl && hudEl.classList.contains("hud-open")) { hudEl.classList.remove("hud-open"); if (hb) hb.innerHTML = "&#9660; V\u00e6rkt\u00f8jer"; }
-    if (b) { b.style.setProperty("background", "#ea580c", "important"); b.style.setProperty("box-shadow", "0 0 0 2px #fed7aa", "important"); b.textContent = "M\u00e5l 3D: T\u00c6NDT (Klik model)"; }
+    if (b) { b.style.setProperty("background", "#ea580c", "important"); b.style.setProperty("box-shadow", "0 0 0 2px #fed7aa", "important"); b.textContent = window.innerWidth <= 1024 ? "M\u00e5l 3D: T\u00c6NDT (Tryk model)" : "M\u00e5l 3D: T\u00c6NDT (Klik model)"; }
     if (db) db.innerHTML = "<b>[3D-Skydel\u00e6re T\u00c6NDT]</b> Klik direkte p\u00e5 3D-modellen for at v\u00e6lge <b>Punkt 1</b> og <b>Punkt 2</b>.";
   } else {
-    if (b) { b.style.setProperty("background", "#0284c7", "important"); b.style.removeProperty("box-shadow"); b.textContent = "M\u00e5l 3D (Musehjul ned)"; }
+    if (b) { b.style.setProperty("background", "#0284c7", "important"); b.style.removeProperty("box-shadow"); b.textContent = window.innerWidth <= 1024 ? "M\u00e5l 3D (Tryk model)" : "M\u00e5l 3D (Musehjul ned)"; }
     if (menu) menu.style.display = "none";
     if (db) db.innerHTML = "<b>[3D-Skydel\u00e6re SLUKKET]</b> Klik p\u00e5 <b>M\u00e5l 3D</b> for at aktivere.";
   }
@@ -761,7 +761,7 @@ window.clearMeasurePoints = function() {
     hud.querySelectorAll("button,input,select,label").forEach(el => el.style.pointerEvents = "auto");
     if (!document.getElementById("btnMeasure3D")) {
       const b1 = document.createElement("button");
-      b1.type = "button"; b1.id = "btnMeasure3D"; b1.textContent = "M\u00e5l 3D (Musehjul ned)";
+      b1.type = "button"; b1.id = "btnMeasure3D"; b1.textContent = window.innerWidth <= 1024 ? "M\u00e5l 3D (Tryk model)" : "M\u00e5l 3D (Musehjul ned)";
       b1.style.cssText = "background:#0284c7 !important;color:#fff !important;font-weight:700;pointer-events:auto;";
       b1.onclick = window.toggleMeasure3D;
       const b2 = document.createElement("button");
