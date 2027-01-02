@@ -35,14 +35,20 @@ aside { background: #f8fafc !important; }
     box-shadow: 0 6px 24px rgba(15, 23, 42, 0.18) !important;
     position: relative !important;
   }
-  main, #viewerWrap, .viewer, canvas {
-    display: block !important;
+  main, #viewerWrap, .viewer {
+    position: absolute !important;
+    inset: 0 !important;
     width: 100% !important;
     height: 100% !important;
     max-width: 100% !important;
     max-height: 100% !important;
     margin: 0 !important;
     padding: 0 !important;
+  }
+  canvas {
+    display: block !important;
+    width: 100% !important;
+    height: 100% !important;
     touch-action: none !important;
   }
   #btnMobileDrawer {
@@ -847,7 +853,7 @@ window.clearMeasurePoints = function() {
     }
   }
   setTimeout(forceFullMobileResize, 250);
-  setTimeout(forceFullMobileResize, 1200);
+  setInterval(forceFullMobileResize, 400);
   window.addEventListener("resize", forceFullMobileResize);
   window.addEventListener("orientationchange", () => setTimeout(forceFullMobileResize, 300));
 
