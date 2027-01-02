@@ -116,7 +116,7 @@ aside { background: #f8fafc !important; }
     gap: 5px !important;
   }
   .hud.hud-open { transform: translateY(0) !important; }
-  .hud button, .hud select, .hud label { width: auto !important; font-size: 11px !important; padding: 5px 8px !important; }
+  .hud button, .hud select, .hud label { width: auto !important; font-size: 12.5px !important; padding: 7px 11px !important; }
   #mobileMeasureBanner {
     position: fixed;
     bottom: 14px;
@@ -681,9 +681,11 @@ window._lastHitPt = null;
 window._measureLatched = false;
 
 window.export2DSvg = function() {
-  let jid = (typeof curJobId !== "undefined" && curJobId) ? curJobId : ((document.getElementById("dlModel")?.getAttribute("href") || "").split("/").pop().replace(".stl",""));
-  if (!jid || jid === "#") jid = "latest";
-  window.open("/api/level-i-2d-svg/" + jid, "_blank");
+  let raw = (typeof curJobId !== "undefined" && curJobId) ? String(curJobId) : ((document.getElementById("dlModel")?.getAttribute("href") || "").split("/").pop().replace(".stl",""));
+  let jid = raw.replace(/[^a-zA-Z0-9_-]/g, "");
+  if (!jid) jid = "latest";
+  const url = "/api/level-i-2d-svg/" + jid;
+  if (window.innerWidth <= 1024) { window.location.href = url; } else { window.open(url, "_blank"); }
 };
 
 window.toggleMeasure3D = function() {
@@ -830,7 +832,7 @@ window.clearMeasurePoints = function() {
     hb.onclick = () => {
       const hudEl = document.querySelector(".hud");
       if (!hudEl) return;
-      const open = hudEl.classList.toggle("hud-open");
+      const open = hudEl.classList.toggle("hud-open"); if (open) { const a = document.querySelector("aside"); const db = document.getElementById("btnMobileDrawer"); if (a) a.classList.remove("drawer-open"); if (db) db.innerHTML = "&#9776; Featuretr\u00e6"; }
       hb.innerHTML = open ? "&#9650; Skjul" : "&#9660; V\u00e6rkt\u00f8jer";
     };
     document.body.appendChild(hb);
@@ -849,7 +851,7 @@ window.clearMeasurePoints = function() {
     btn.onclick = () => {
       const a = document.querySelector("aside");
       if (!a) return;
-      const open = a.classList.toggle("drawer-open");
+      const open = a.classList.toggle("drawer-open"); if (open) { const he = document.querySelector(".hud"); const hb = document.getElementById("btnMobileHudToggle"); if (he) he.classList.remove("hud-open"); if (hb) hb.innerHTML = "&#9660; V\u00e6rkt\u00f8jer"; }
       btn.innerHTML = open ? "&#10005; Luk" : "&#9776; Featuretr\u00e6";
     };
     document.body.appendChild(btn);
