@@ -12,7 +12,7 @@ aside { background: #f8fafc !important; }
 
 
 
-#btnMobileHudToggle { display: none; }
+#btnMobileHudToggle, #btnMobileFullScr { display: none; }
 #mobileMeasureBanner { display: none; }
 #btnMobileDrawer { display: none; }
 @media (max-width: 1024px) {
@@ -64,6 +64,7 @@ aside { background: #f8fafc !important; }
     box-shadow: 0 4px 12px rgba(0,0,0,0.35);
     pointer-events: auto !important;
   }
+  #btnMobileFullScr { display: inline-flex !important; }
   #btnMobileHudToggle {
     display: inline-flex !important;
     width: auto !important;
@@ -255,6 +256,10 @@ textarea.mono, input, select { background: #ffffff !important; color: #0f172a !i
 .rung.energized { color:#4ade80; text-shadow:0 0 6px rgba(74,222,128,0.35); }
 .plc-subai { margin-top:6px; display:none; background:#1e293b; border:1px solid #3b82f6; border-radius:4px; padding:6px; }
 </style>
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#0f172a">
 </head>
 <body>
 <div id="loginScreen" style="display:none">
@@ -799,6 +804,28 @@ window.clearMeasurePoints = function() {
 
 // === MOBIL POP-IN FEATURETRAE & LANDSCAPE TOUCH-KOORDINATER ===
 (function initMobileLandscapeDrawer(){
+  if (!document.getElementById("btnMobileFullScr")) {
+    const fb = document.createElement("button");
+    fb.type = "button";
+    fb.id = "btnMobileFullScr";
+    fb.innerHTML = "&#x26F6;";
+    fb.title = "Fuldsk\u00e6rm";
+    fb.style.cssText = "display:none;position:fixed;top:12px;right:14px;z-index:100003;background:#0f172a !important;color:#38bdf8 !important;border:1px solid #38bdf8 !important;border-radius:8px;padding:6px 10px !important;font-weight:700;font-size:13px;box-shadow:0 4px 12px rgba(0,0,0,0.35);pointer-events:auto !important;";
+    fb.onclick = () => {
+      const el = document.documentElement;
+      if (!document.fullscreenElement && el.requestFullscreen) {
+        el.requestFullscreen().catch(() => {});
+      } else if (document.exitFullscreen && document.fullscreenElement) {
+        document.exitFullscreen().catch(() => {});
+      } else {
+        window.scrollTo(0, 1);
+        const db = document.getElementById("mobileMeasureBanner");
+        if (db) { db.innerHTML = "<b>Tip (iPhone):</b> Tryk <b>Del &#8593; &rarr; F\u00f8j til hjemmesk\u00e6rm</b> for 100% fuldsk\u00e6rm uden adressebj\u00e6lke!"; db.style.display = "block"; setTimeout(() => { db.style.display = "none"; }, 5000); }
+      }
+    };
+    document.body.appendChild(fb);
+  }
+
   function forceFullMobileResize() {
     if (typeof renderer !== "undefined" && typeof camera !== "undefined") {
       const w = (window.innerWidth <= 1024 && window.innerHeight > window.innerWidth) ? window.innerHeight : window.innerWidth;
