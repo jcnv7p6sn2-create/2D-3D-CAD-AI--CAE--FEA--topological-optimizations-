@@ -548,7 +548,7 @@ window.runReinforce = async () => {
 };
 
 window.hardReload=async()=>{if('caches'in window){const k=await caches.keys();await Promise.all(k.map(x=>caches.delete(x)));}const u=new URL(location.href);u.searchParams.set('nocache',Date.now());location.replace(u.toString());};
-(function animate(){ requestAnimationFrame(animate); controls.update(); renderer.render(scene, camera); })();
+(function animate(){ requestAnimationFrame(animate); controls.update(); renderer.render(window.scene=scene, window.camera=camera); })();
 </script>
 
 <script type="module">

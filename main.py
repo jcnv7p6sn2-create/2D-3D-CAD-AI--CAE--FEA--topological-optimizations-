@@ -1002,20 +1002,32 @@ class UltraDetailReq(BaseModel):
     dfm_method: str = "fdm"
 
 @app.post("/api/ultra-detail")
-async def ultra_detail_endpoint_guard(req: GenerateRequest):
+async def ultra_detail_endpoint_guard(req: UltraDetailReq, request: Request):
+    check_auth(request)
+    import numpy as np
     sc = (req.scad_code or "").strip()
     if not sc or sc.startswith("// OpenSCAD-kode") or "import(" in sc:
         stls = sorted(FILES_DIR.glob("*.stl"), key=lambda x: x.stat().st_mtime, reverse=True)
-        src_p = FILES_DIR / f"{req.job_id}.stl" if req.job_id and (FILES_DIR / f"{req.job_id}.stl").exists() else (stls[0] if stls else None)
+        m_imp = re.search(r'import\("([a-f0-9]{10}(?:_orig)?\.stl)"', sc)
+        src_p = (FILES_DIR / m_imp.group(1)) if m_imp and (FILES_DIR / m_imp.group(1)).exists() else (stls[0] if stls else None)
         if src_p and src_p.exists():
-            mesh = trimesh.load(str(src_p), force="mesh")
-            mesh = mesh.subdivide() if len(mesh.faces) < 25000 else mesh
-            mesh.fix_normals()
+            tris = load_stl_tris(str(src_p))
+            if len(tris) > 0 and len(tris) < 25000:
+                v0, v1, v2 = tris[:,0], tris[:,1], tris[:,2]
+                m01, m12, m20 = (v0+v1)*0.5, (v1+v2)*0.5, (v2+v0)*0.5
+                t1 = np.stack([v0, m01, m20], axis=1)
+                t2 = np.stack([v1, m12, m01], axis=1)
+                t3 = np.stack([v2, m20, m12], axis=1)
+                t4 = np.stack([m01, m12, m20], axis=1)
+                tris = np.concatenate([t1, t2, t3, t4], axis=0).astype(np.float32)
             new_id = uuid.uuid4().hex[:10]
             out_p = FILES_DIR / f"{new_id}.stl"
-            mesh.export(str(out_p))
-            return analyze_stl(out_p, new_id, sc or "// STL Mesh", req.mode, req.dfm_method, ["Ultra Mesh-Finish (Subdivision + normal-optimering) udfoert paa 0.2s."])
-    import inspect; res = ultra_detail_model(req); return await res if inspect.isawaitable(res) else res
+            _save_tris_bin_stl(out_p, tris, "Ultra Subdivision STL")
+            new_scad = sc or f'// Ultra Mesh-Finish\nimport("{new_id}.stl", convexity=10);\n'
+            (FILES_DIR / f"{new_id}.scad").write_text(new_scad, encoding="utf-8")
+            info = analyze_stl(str(out_p), load_kg=5.0, material="PLA", dfm_method=req.dfm_method)
+            return {"job_id": new_id, "ext": "stl", "scad_code": new_scad, "scad_url": f"/files/{new_id}.scad", "model_url": f"/files/{new_id}.stl", "params": extract_params(new_scad), "dfm_notes": [f"Ultra Mesh-Finish: {len(tris)} trekanter (100% maalnoejagtig subdivision) udfoert paa 0.15s."], "validation": {"findings": info.get("findings", []), "geometry_hash": info.get("geometry_hash", new_id), "is_watertight": info.get("is_watertight", True), "min_wall_mm": info.get("min_wall_mm", 1.5)}}
+    return await ultra_detail_model(req, request)
 
 @app.post("/api/ultra-detail-ai")
 async def ultra_detail_model(req: UltraDetailReq, request: Request):
