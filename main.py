@@ -1396,3 +1396,7 @@ union() {
     res = run_openscad(mermaid_scad, "3d", "fdm")
     res["dfm_notes"].insert(0, "Level-H Demo (Spor A): Den Lille Havfrue genereret med 0 svævende dele!")
     return res
+@app.get("/favicon.ico")
+def favicon():
+    svg = "<svg xmlns='http://w3.org viewBox='0 0 32 32'><rect width='32' height='32' rx='6' fill='#1d4ed8'/><path d='M16 6l9 5v10l-9 5-9-5V11z' fill='none' stroke='#fff' stroke-width='2.2'/></svg>"
+    return Response(content=svg, media_type="image/svg+xml")
