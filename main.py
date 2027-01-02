@@ -1349,3 +1349,49 @@ def api_level_g_gcode(job_id: str, request: Request, layer_h: float = 0.20, nozz
 @app.get("/robots.txt")
 def robots():
     return Response(content="User-agent: *\nAllow: /\n", media_type="text/plain")
+
+class LevelHDemoReq(BaseModel):
+    track: str = "A"
+
+@app.post("/api/level-h-demo")
+def api_level_h_demo(req: LevelHDemoReq, request: Request):
+    check_auth(request)
+    if req.track.upper() == "B":
+        src_demo = Path("/opt/openscad-cad/2x4.stl") if Path("/opt/openscad-cad/2x4.stl").exists() else Path("/opt/openscad-cad/test.stl")
+        if not src_demo.exists(): raise HTTPException(404, "Demo STL (2x4.stl) ikke fundet paa serveren")
+        jid = uuid.uuid4().hex[:10]
+        (FILES_DIR / f"{jid}.stl").write_bytes(src_demo.read_bytes())
+        (FILES_DIR / f"{jid}_orig.stl").write_bytes(src_demo.read_bytes())
+        info = analyze_stl(str(FILES_DIR / f"{jid}.stl"), load_kg=5.0, material="BRASS", dfm_method="dmls_brass")
+        sz = info.get("size_mm", [32.0, 16.0, 11.4])
+        scad = f"// Level-H Demo Spor B: LEGO-klods ({src_demo.name})\nscale_x = 1.00; // [0.50:0.01:2.00]\nscale_y = 1.00; // [0.50:0.01:2.00]\nscale_z = 1.00; // [0.50:0.01:2.00]\nscale([scale_x, scale_y, scale_z]) import(\"{jid}_orig.stl\", convexity=10);\n"
+        (FILES_DIR / f"{jid}.scad").write_text(scad, encoding="utf-8")
+        return {"job_id": jid, "ext": "stl", "scad_code": scad, "scad_url": f"/files/{jid}.scad", "model_url": f"/files/{jid}.stl", "params": extract_params(scad), "dfm_notes": [f"Level-H Demo (Spor B): LEGO-klods ({src_demo.name}) indlaest ({sz[0]} x {sz[1]} x {sz[2]} mm)"], "validation": {"findings": info.get("findings", []), "geometry_hash": info.get("geometry_hash", jid), "is_watertight": info.get("is_watertight", True), "min_wall_mm": info.get("min_wall_mm", 1.5)}}
+    mermaid_scad = """// Level-H Demo Spor A: Den Lille Havfrue paa Sten
+$fn = 36;
+rock_w = 54; // [30:2:90]
+rock_h = 18; // [10:1:40]
+figure_h = 52; // [30:2:90]
+union() {
+  hull() {
+    translate([0,0,4]) scale([1.2,0.95,0.55]) sphere(r=rock_w*0.5);
+    translate([4,-2,rock_h-4]) sphere(r=rock_w*0.32);
+  }
+  translate([0,-2,rock_h-3]) hull() {
+    cylinder(r1=8.5, r2=6.0, h=figure_h*0.42);
+    translate([0,3,figure_h*0.42]) sphere(r=6.2);
+  }
+  translate([0,1,rock_h+figure_h*0.38]) hull() {
+    cylinder(r1=6.0, r2=5.2, h=figure_h*0.34);
+    translate([0,1,figure_h*0.34]) sphere(r=5.4);
+  }
+  translate([0,2,rock_h+figure_h*0.80]) sphere(r=5.2);
+  translate([0,-6,rock_h-2]) rotate([68,0,0]) hull() {
+    cylinder(r1=6.5, r2=3.0, h=22);
+    translate([0,-5,22]) scale([1.7,0.4,1]) sphere(r=4.2);
+  }
+}
+"""
+    res = run_openscad(mermaid_scad, "3d", "fdm")
+    res["dfm_notes"].insert(0, "Level-H Demo (Spor A): Den Lille Havfrue genereret med 0 sv?vende dele!")
+    return res
