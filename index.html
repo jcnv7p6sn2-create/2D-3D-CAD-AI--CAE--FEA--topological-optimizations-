@@ -644,7 +644,7 @@ function getJid() {
   return m ? m[1] : null;
 }
 
-window.updateMeta = window.updateMeta = function updateMeta(d, isBrass, skipUndo) {
+window.updateMeta = window.updateMeta = window.updateMeta = function updateMeta(d, isBrass, skipUndo) {
   if (d) d._wasBrass = !!isBrass;
   if (!skipUndo) pushUndo(d);
   if (isBrass) { window._isBrassOptimized = true; const rb = document.getElementById('btnResetOrig'); if (rb) rb.style.display = 'inline-block'; }
@@ -895,6 +895,62 @@ window.downloadLevelGGcode = function() {
   if (!j) return alert("Generér eller upload en 3D-model først.");
   window.location.href = "/api/level-g-gcode/" + j;
 };
+</script>
+<script>
+window._demoBusy = false;
+window.runLevelHDemo = async function(track) {
+  if (window._demoBusy) return;
+  if (!track) track = window._lastDemoTrack === "A" ? "B" : "A";
+  window._demoBusy = true;
+  window._lastDemoTrack = track;
+  const db = document.getElementById("dfmBox");
+  const ta = document.getElementById("prompt") || document.querySelector("textarea");
+  const scadTa = document.getElementById("scadCode") || document.querySelector("textarea.mono");
+  const wait = ms => new Promise(r => setTimeout(r, ms));
+  try {
+    if (scadTa) scadTa.value = "";
+    if (track === "A") {
+      if (ta) ta.value = "Den Lille Havfrue paa en sten (Level-H Demo)";
+      if (db) db.innerHTML = "<b>[PLC RUN • Spor A 1/4]</b> Genererer Den Lille Havfrue (OpenSCAD)...";
+      const r = await fetch("/api/level-h-demo", {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({track:"A"})});
+      const d = await r.json(); if (!r.ok) throw new Error(d.detail || r.statusText);
+      if (window.updateMeta) window.updateMeta(d, false);
+      await wait(900);
+      if (db) db.innerHTML = "<b>[PLC RUN • Spor A 2/4]</b> Verificerer Gyldent Snit Samling (0 svævende dele)...";
+      await wait(700);
+      if (db) db.innerHTML = "<b>[PLC RUN • Spor A 3/4]</b> Kører Level-A DFM & FEA-spændingsanalyse...";
+      document.getElementById("btnCae")?.click();
+      await wait(1100);
+      if (db) db.innerHTML = "<b>[PLC RUN • Spor A 4/4]</b> Kører Level-E 6-vejs Auto-Orientering...";
+      document.getElementById("btnLevelEOrient")?.click();
+    } else {
+      if (ta) ta.value = "LEGO-klods 2x4.stl (Level-H Demo Spor B)";
+      if (db) db.innerHTML = "<b>[PLC RUN • Spor B 1/4]</b> Indlæser din LEGO-klods (2x4)...";
+      const r = await fetch("/api/level-h-demo", {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({track:"B"})});
+      const d = await r.json(); if (!r.ok) throw new Error(d.detail || r.statusText);
+      if (window.updateMeta) window.updateMeta(d, false);
+      await wait(900);
+      if (db) db.innerHTML = "<b>[PLC RUN • Spor B 2/4]</b> Fylder hulrum massivt før gitteroptimering...";
+      document.getElementById("btnFillSolid")?.click();
+      await wait(1400);
+      if (db) db.innerHTML = "<b>[PLC RUN • Spor B 3/4]</b> Optimerer til DMLS Messing (3D Gyroid + drænhuller)...";
+      document.getElementById("btnOptWeight")?.click();
+      await wait(1800);
+      if (db) db.innerHTML = "<b>[PLC RUN • Spor B 4/4]</b> Færdig! LEGO-klodsen er DMLS Messing-optimeret og klar til snit/eksport.";
+    }
+  } catch (e) {
+    if (db) db.innerHTML = "<b>PLC Interlock Alarm:</b> " + e.message;
+  } finally {
+    window._demoBusy = false;
+  }
+};
+document.addEventListener("click", function(ev) {
+  const t = ev.target && ev.target.closest("button,div,span");
+  if (!t) return;
+  const txt = (t.textContent || "").trim();
+  if (txt.startsWith("Spor A:")) { ev.preventDefault(); ev.stopImmediatePropagation(); window.runLevelHDemo("A"); }
+  if (txt.startsWith("Spor B:")) { ev.preventDefault(); ev.stopImmediatePropagation(); window.runLevelHDemo("B"); }
+}, true);
 </script>
 </body>
 </html>

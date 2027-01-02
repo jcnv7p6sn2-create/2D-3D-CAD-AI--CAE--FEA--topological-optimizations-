@@ -1359,7 +1359,9 @@ def api_level_h_demo(req: LevelHDemoReq, request: Request):
     check_auth(request)
     if req.track.upper() == "B":
         src_demo = Path("/opt/openscad-cad/2x4.stl") if Path("/opt/openscad-cad/2x4.stl").exists() else Path("/opt/openscad-cad/test.stl")
-        if not src_demo.exists(): raise HTTPException(404, "Demo STL (2x4.stl) ikke fundet paa serveren")
+        if not src_demo.exists():
+            lego_scad = "$fn=24; difference(){ union(){ cube([31.8,15.8,9.6]); for(x=[3.9:8:28],y=[3.9,11.9]) translate([x,y,9.6]) cylinder(d=4.8,h=1.8); } translate([1.5,1.5,-0.1]) cube([28.8,12.8,8.4]); } for(x=[7.9,15.9,23.9]) translate([x,7.9,0]) difference(){ cylinder(d=6.5,h=8.4); translate([0,0,-0.1]) cylinder(d=4.8,h=8.6); }"
+            return run_openscad(lego_scad, "3d", "dmls_brass")
         jid = uuid.uuid4().hex[:10]
         (FILES_DIR / f"{jid}.stl").write_bytes(src_demo.read_bytes())
         (FILES_DIR / f"{jid}_orig.stl").write_bytes(src_demo.read_bytes())
