@@ -10,6 +10,65 @@
   #dfmBox{background:#0f172a;border-left:3px solid #10b981;padding:8px 10px;border-radius:6px;font-size:.8rem;color:#a7f3d0}main{position:relative;background:#020617;display:flex;align-items:center;justify-content:center}#viewer{width:100%;height:100%}.hud{position:absolute;top:12px;left:12px;display:flex;gap:6px;z-index:10}.hud button{width:auto;padding:6px 10px;font-size:.78rem;background:rgba(30,41,59,.85);border:1px solid #475569}.dlbar{position:absolute;bottom:14px;right:14px;display:flex;gap:8px;z-index:10}.dlbar a{padding:8px 14px;background:#10b981;color:#022c22;font-weight:700;border-radius:8px;text-decoration:none;font-size:.85rem}#svgView{display:none;background:#fff;padding:20px;border-radius:12px;max-width:90%;max-height:85%}
 aside { background: #f8fafc !important; }
 
+
+#btnMobileHudToggle { display: none; }
+#mobileMeasureBanner { display: none; }
+@media (max-width: 920px) {
+  #btnMobileHudToggle {
+    display: inline-flex !important;
+    align-items: center;
+    gap: 5px;
+    position: fixed;
+    top: 0;
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 100002;
+    background: #0f172a !important;
+    color: #f8fafc !important;
+    border: 1px solid #38bdf8 !important;
+    border-top: none !important;
+    border-radius: 0 0 10px 10px;
+    padding: 5px 14px;
+    font-weight: 700;
+    font-size: 11px;
+    box-shadow: 0 4px 12px rgba(0,0,0,0.35);
+    pointer-events: auto !important;
+  }
+  .hud {
+    position: fixed !important;
+    top: 0 !important;
+    left: 0 !important;
+    right: 0 !important;
+    z-index: 100000 !important;
+    padding: 34px 10px 10px 10px !important;
+    background: rgba(248, 250, 252, 0.96) !important;
+    backdrop-filter: blur(6px);
+    border-bottom: 1px solid #cbd5e1;
+    box-shadow: 0 8px 24px rgba(0,0,0,0.22);
+    transform: translateY(-105%);
+    transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .hud.hud-open {
+    transform: translateY(0) !important;
+  }
+  #mobileMeasureBanner {
+    position: fixed;
+    bottom: 10px;
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 99998;
+    background: rgba(15, 23, 42, 0.92);
+    color: #fff;
+    border: 1px solid #38bdf8;
+    border-radius: 10px;
+    padding: 6px 14px;
+    font-family: sans-serif;
+    font-size: 12px;
+    box-shadow: 0 6px 18px rgba(0,0,0,0.35);
+    pointer-events: none;
+  }
+}
+
 /* === MOBIL LANDSCAPE (90 GRADERS FLIP) + POP-IN FEATURETRAE === */
 #btnMobileDrawer { display: none; }
 @media (max-width: 920px) {
@@ -667,7 +726,7 @@ window.setMeasurePoint = function(idx) {
     const dx = Math.abs(p2.x - p1.x), dy = Math.abs(p2.y - p1.y), dz = Math.abs(p2.z - p1.z);
     const line = new THREE.Line(new THREE.BufferGeometry().setFromPoints([p1, p2]), new THREE.LineBasicMaterial({ color: 0xdc2626, depthTest: false }));
     window._measureGrp.add(line);
-    if (db) db.innerHTML = `<b>[3D-Skydel\u00e6re]</b> Afstand: <span style="color:#dc2626;font-size:14px;"><b>${dist.toFixed(2)} mm</b></span> (\u0394X: ${dx.toFixed(2)} | \u0394Y: ${dy.toFixed(2)} | \u0394Z: ${dz.toFixed(2)} mm)`;
+    const resHtml = `<b>[3D-Skydel\u00e6re]</b> Afstand: <span style="color:#38bdf8;font-size:14px;"><b>${dist.toFixed(2)} mm</b></span> (\u0394X: ${dx.toFixed(2)} | \u0394Y: ${dy.toFixed(2)} | \u0394Z: ${dz.toFixed(2)} mm)`; if (db) db.innerHTML = resHtml; const mb = document.getElementById("mobileMeasureBanner"); if (mb) { mb.innerHTML = resHtml; mb.style.display = "block"; }
   }
 };
 
@@ -714,7 +773,16 @@ window.clearMeasurePoints = function() {
       ev.preventDefault();
       ev.stopImmediatePropagation();
       const rect = targetCanvas.getBoundingClientRect();
-      const mouse = new THREE.Vector2(((ev.clientX - rect.left) / rect.width) * 2 - 1, -((ev.clientY - rect.top) / rect.height) * 2 + 1);
+      const isRotated90 = window.innerWidth <= 920 && window.innerHeight > window.innerWidth;
+      let nx, ny;
+      if (isRotated90) {
+        nx = ((ev.clientY - rect.top) / rect.height) * 2 - 1;
+        ny = -((rect.right - ev.clientX) / rect.width) * 2 + 1;
+      } else {
+        nx = ((ev.clientX - rect.left) / rect.width) * 2 - 1;
+        ny = -((ev.clientY - rect.top) / rect.height) * 2 + 1;
+      }
+      const mouse = new THREE.Vector2(nx, ny);
       const ray = new THREE.Raycaster();
       ray.setFromCamera(mouse, camera);
       const meshes = [];
@@ -736,6 +804,25 @@ window.clearMeasurePoints = function() {
 
 // === MOBIL POP-IN FEATURETRAE & LANDSCAPE TOUCH-KOORDINATER ===
 (function initMobileLandscapeDrawer(){
+  if (!document.getElementById("btnMobileHudToggle")) {
+    const hb = document.createElement("button");
+    hb.type = "button";
+    hb.id = "btnMobileHudToggle";
+    hb.innerHTML = "&#9660; V\u00e6rkt\u00f8jer";
+    hb.onclick = () => {
+      const hudEl = document.querySelector(".hud");
+      if (!hudEl) return;
+      const open = hudEl.classList.toggle("hud-open");
+      hb.innerHTML = open ? "&#9650; Skjul" : "&#9660; V\u00e6rkt\u00f8jer";
+    };
+    document.body.appendChild(hb);
+  }
+  if (!document.getElementById("mobileMeasureBanner")) {
+    const mb = document.createElement("div");
+    mb.id = "mobileMeasureBanner";
+    document.body.appendChild(mb);
+  }
+
   if (!document.getElementById("btnMobileDrawer")) {
     const btn = document.createElement("button");
     btn.type = "button";
