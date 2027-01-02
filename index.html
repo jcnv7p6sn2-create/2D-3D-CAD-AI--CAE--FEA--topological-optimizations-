@@ -1015,67 +1015,94 @@ document.addEventListener("click", function(ev) {
 window.addEventListener("load",()=>setTimeout(()=>{if(!window._curJobId)fetch("/api/level-h-demo",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({track:"B"})}).then(r=>r.ok?r.json():null).then(d=>{if(d&&window.updateMeta)window.updateMeta(d,false)}).catch(()=>{})},3800));
 </script>
 <script>
-window._measureMode = false;
-window._measurePts = [];
-window.toggleMeasure3D = function() {
-  window._measureMode = !window._measureMode;
-  window._measurePts = [];
-  const b = document.getElementById("btnMeasure3D");
-  if (b) { b.style.background = window._measureMode ? "#dc2626" : "#0284c7"; b.textContent = window._measureMode ? "M?l 3D: Klik 2 pkt" : "M?l 3D (mm)"; }
-  const db = document.getElementById("dfmBox");
-  if (db) db.innerHTML = window._measureMode ? "<b>[3D-Skydel?re]</b> Klik p? <b>Punkt 1</b> p? 3D-modellen..." : "3D-Skydel?re sl?et fra.";
-  if (window._measureGrp && window._threeScene) { window._threeScene.remove(window._measureGrp); window._measureGrp = null; }
-};
+window._measurePts = [null, null];
+window._lastHitPt = null;
 window.export2DSvg = function() {
   const jid = window._curJobId || (document.getElementById("dlModel")?.href || "").split("/").pop().replace(".stl","");
-  if (!jid) { const db = document.getElementById("dfmBox"); if (db) db.innerHTML = "<b>Note:</b> Gener?r eller upload en 3D-model f?rst."; return; }
+  if (!jid) { const db = document.getElementById("dfmBox"); if (db) db.innerHTML = "<b>Note:</b> Gener\u00e9r eller upload en 3D-model f\u00f8rst."; return; }
   window.open("/api/level-i-2d-svg/" + jid, "_blank");
 };
-(function mountLevelI(){
+window.toggleMeasure3D = function() {
+  const db = document.getElementById("dfmBox");
+  if (db) db.innerHTML = "<b>[3D-Skydel\u00e6re]</b> H\u00f8jreklik direkte p\u00e5 3D-modellen og v\u00e6lg <b>Punkt 1</b> og <b>Punkt 2</b>.";
+};
+window.setMeasurePoint = function(idx) {
+  const menu = document.getElementById("ctxMeasureMenu");
+  if (menu) menu.style.display = "none";
+  if (!window._lastHitPt || !window._threeScene || !window._threeTHREE) return;
+  const THREE = window._threeTHREE;
+  window._measurePts[idx] = window._lastHitPt.clone();
+  if (window._measureGrp) { window._threeScene.remove(window._measureGrp); }
+  window._measureGrp = new THREE.Group();
+  window._measureGrp.name = "measureObj";
+  window._threeScene.add(window._measureGrp);
+  window._measurePts.forEach((pt, i) => {
+    if (!pt) return;
+    const dot = new THREE.Mesh(new THREE.SphereGeometry(0.55, 16, 16), new THREE.MeshBasicMaterial({ color: i === 0 ? 0x2563eb : 0x16a34a, depthTest: false }));
+    dot.position.copy(pt);
+    window._measureGrp.add(dot);
+  });
+  const db = document.getElementById("dfmBox");
+  const p1 = window._measurePts[0], p2 = window._measurePts[1];
+  if (p1 && !p2) {
+    if (db) db.innerHTML = `<b>[3D-Skydel\u00e6re]</b> Punkt 1 sat (${p1.x.toFixed(2)}, ${p1.y.toFixed(2)}, ${p1.z.toFixed(2)} mm) ? h\u00f8jreklik og v\u00e6lg <b>Punkt 2</b>.`;
+  } else if (p1 && p2) {
+    const dist = p1.distanceTo(p2);
+    const dx = Math.abs(p2.x - p1.x), dy = Math.abs(p2.y - p1.y), dz = Math.abs(p2.z - p1.z);
+    const line = new THREE.Line(new THREE.BufferGeometry().setFromPoints([p1, p2]), new THREE.LineBasicMaterial({ color: 0xdc2626, depthTest: false }));
+    window._measureGrp.add(line);
+    if (db) db.innerHTML = `<b>[3D-Skydel\u00e6re]</b> Afstand: <span style="color:#dc2626;font-size:14px;"><b>${dist.toFixed(2)} mm</b></span> (\u0394X: ${dx.toFixed(2)} | \u0394Y: ${dy.toFixed(2)} | \u0394Z: ${dz.toFixed(2)} mm)`;
+  }
+};
+window.clearMeasurePoints = function() {
+  window._measurePts = [null, null];
+  const menu = document.getElementById("ctxMeasureMenu");
+  if (menu) menu.style.display = "none";
+  if (window._measureGrp && window._threeScene) { window._threeScene.remove(window._measureGrp); window._measureGrp = null; }
+  const db = document.getElementById("dfmBox");
+  if (db) db.innerHTML = "<b>[3D-Skydel\u00e6re]</b> M\u00e5lepunkter nulstillet.";
+};
+(function initCtxCaliper(){
   const hud = document.querySelector(".hud");
-  if (!hud || document.getElementById("btnMeasure3D")) return;
-  const b1 = document.createElement("button");
-  b1.type = "button"; b1.id = "btnMeasure3D"; b1.textContent = "M?l 3D (mm)";
-  b1.style.cssText = "background:#0284c7 !important;color:#fff !important;font-weight:700;";
-  b1.onclick = window.toggleMeasure3D;
-  const b2 = document.createElement("button");
-  b2.type = "button"; b2.id = "btnExport2DSvg"; b2.textContent = "2D Tegning (.SVG)";
-  b2.style.cssText = "background:#0f766e !important;color:#fff !important;font-weight:700;";
-  b2.onclick = window.export2DSvg;
-  hud.appendChild(b1); hud.appendChild(b2);
+  if (hud && !document.getElementById("btnMeasure3D")) {
+    const b1 = document.createElement("button");
+    b1.type = "button"; b1.id = "btnMeasure3D"; b1.textContent = "M\u00e5l 3D (H\u00f8jreklik)";
+    b1.style.cssText = "background:#0284c7 !important;color:#fff !important;font-weight:700;";
+    b1.onclick = window.toggleMeasure3D;
+    const b2 = document.createElement("button");
+    b2.type = "button"; b2.id = "btnExport2DSvg"; b2.textContent = "2D Tegning (.SVG)";
+    b2.style.cssText = "background:#0f766e !important;color:#fff !important;font-weight:700;";
+    b2.onclick = window.export2DSvg;
+    hud.appendChild(b1); hud.appendChild(b2);
+  }
+  const menu = document.createElement("div");
+  menu.id = "ctxMeasureMenu";
+  menu.style.cssText = "display:none;position:fixed;z-index:9999;background:#0f172a;color:#fff;border:1px solid #334155;border-radius:8px;padding:6px;box-shadow:0 10px 25px rgba(0,0,0,.35);font-family:sans-serif;font-size:12px;min-width:175px;";
+  menu.innerHTML = `<div style="padding:4px 8px;color:#94a3b8;font-weight:700;border-bottom:1px solid #1e293b;margin-bottom:4px;">3D-Skydel\u00e6re (mm)</div>
+    <button type="button" onclick="window.setMeasurePoint(0)" style="display:block;width:100%;text-align:left;background:#1d4ed8;color:#fff;border:none;border-radius:5px;padding:6px 8px;margin-bottom:4px;cursor:pointer;font-weight:700;">V\u00e6lg Punkt 1 (Bl\u00e5)</button>
+    <button type="button" onclick="window.setMeasurePoint(1)" style="display:block;width:100%;text-align:left;background:#15803d;color:#fff;border:none;border-radius:5px;padding:6px 8px;margin-bottom:4px;cursor:pointer;font-weight:700;">V\u00e6lg Punkt 2 (Gr\u00f8n)</button>
+    <button type="button" onclick="window.clearMeasurePoints()" style="display:block;width:100%;text-align:left;background:#334155;color:#e2e8f0;border:none;border-radius:5px;padding:5px 8px;cursor:pointer;">Nulstil m\u00e5l</button>`;
+  document.body.appendChild(menu);
+  document.addEventListener("click", (e) => { if (!menu.contains(e.target)) menu.style.display = "none"; });
   const cv = document.querySelector("canvas");
-  if (cv) cv.addEventListener("pointerdown", (ev) => {
-    if (!window._measureMode || !window._threeCamera || !window._threeScene || !window._threeTHREE) return;
+  if (cv) cv.addEventListener("contextmenu", (ev) => {
+    const cam = window._threeCamera || window.camera;
+    const scn = window._threeScene || window.scene;
     const THREE = window._threeTHREE;
+    if (!cam || !scn || !THREE) return;
+    ev.preventDefault();
     const rect = cv.getBoundingClientRect();
     const mouse = new THREE.Vector2(((ev.clientX - rect.left) / rect.width) * 2 - 1, -((ev.clientY - rect.top) / rect.height) * 2 + 1);
     const ray = new THREE.Raycaster();
-    ray.setFromCamera(mouse, window._threeCamera);
+    ray.setFromCamera(mouse, cam);
     const meshes = [];
-    window._threeScene.traverse(o => { if (o.isMesh && o.visible && o.geometry && o.name !== "grid" && o.name !== "measureObj") meshes.push(o); });
+    scn.traverse(o => { if (o.isMesh && o.visible && o.geometry && o.name !== "grid" && o.name !== "measureObj") meshes.push(o); });
     const hits = ray.intersectObjects(meshes, true);
     if (!hits.length) return;
-    const pt = hits[0].point.clone();
-    if (window._measurePts.length >= 2) {
-      window._measurePts = [];
-      if (window._measureGrp) { window._threeScene.remove(window._measureGrp); window._measureGrp = null; }
-    }
-    window._measurePts.push(pt);
-    if (!window._measureGrp) { window._measureGrp = new THREE.Group(); window._measureGrp.name = "measureObj"; window._threeScene.add(window._measureGrp); }
-    const dot = new THREE.Mesh(new THREE.SphereGeometry(0.45, 16, 16), new THREE.MeshBasicMaterial({ color: window._measurePts.length === 1 ? 0x2563eb : 0x16a34a, depthTest: false }));
-    dot.position.copy(pt);
-    window._measureGrp.add(dot);
-    const db = document.getElementById("dfmBox");
-    if (window._measurePts.length === 1) {
-      if (db) db.innerHTML = `<b>[3D-Skydel?re]</b> P1 sat (${pt.x.toFixed(2)}, ${pt.y.toFixed(2)}, ${pt.z.toFixed(2)} mm) ? klik p? <b>Punkt 2</b>...`;
-    } else {
-      const p1 = window._measurePts[0], p2 = window._measurePts[1];
-      const dist = p1.distanceTo(p2);
-      const dx = Math.abs(p2.x - p1.x), dy = Math.abs(p2.y - p1.y), dz = Math.abs(p2.z - p1.z);
-      const line = new THREE.Line(new THREE.BufferGeometry().setFromPoints([p1, p2]), new THREE.LineBasicMaterial({ color: 0xdc2626, depthTest: false }));
-      window._measureGrp.add(line);
-      if (db) db.innerHTML = `<b>[3D-Skydel?re Resultat]</b> Afstand: <span style="color:#dc2626;font-size:14px;"><b>${dist.toFixed(2)} mm</b></span> (?X: ${dx.toFixed(2)} | ?Y: ${dy.toFixed(2)} | ?Z: ${dz.toFixed(2)} mm)`;
-    }
+    window._lastHitPt = hits[0].point.clone();
+    menu.style.left = ev.clientX + "px";
+    menu.style.top = ev.clientY + "px";
+    menu.style.display = "block";
   });
 })();
 </script>
