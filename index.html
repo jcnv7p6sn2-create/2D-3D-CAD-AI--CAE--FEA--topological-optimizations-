@@ -866,8 +866,8 @@ window.runLevelFAudit = async function() {
 </script>
 <script>
 window.runLevelGCompare = async function() {
-  const m = document.getElementById("dlStl")?.getAttribute("href") || "";
-  const j = (m.match(/([a-f0-9]{10})/) || [])[1];
+  const a = Array.from(document.querySelectorAll("a[href*='/files/']")).map(x=>x.getAttribute("href")||"").join(" ");
+  const j = (a.match(/([a-f0-9]{10})/) || [])[1];
   if (!j) return alert("Generér eller upload en 3D-model først.");
   const b = document.getElementById("btnLevelGComp");
   if (b) b.textContent = "Sammenligner...";
@@ -887,8 +887,8 @@ window.runLevelGCompare = async function() {
   }
 };
 window.downloadLevelGGcode = function() {
-  const m = document.getElementById("dlStl")?.getAttribute("href") || "";
-  const j = (m.match(/([a-f0-9]{10})/) || [])[1];
+  const a = Array.from(document.querySelectorAll("a[href*='/files/']")).map(x=>x.getAttribute("href")||"").join(" ");
+  const j = (a.match(/([a-f0-9]{10})/) || [])[1];
   if (!j) return alert("Generér eller upload en 3D-model først.");
   window.location.href = "/api/level-g-gcode/" + j;
 };
